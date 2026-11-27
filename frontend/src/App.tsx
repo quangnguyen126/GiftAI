@@ -986,37 +986,44 @@ function App() {
 
               <button
                 className="quick-chip"
-                onClick={() => quickSearch("quà tặng người lớn tuổi ý nghĩa")}
+                onClick={() => quickSearch("quà cho người lớn tuổi thích gaming")}
               >
-                👴 Người lớn tuổi
+                🎮 Người lớn tuổi mê Gaming
               </button>
 
               <button
                 className="quick-chip"
-                onClick={() => quickSearch("quà cho bạn gái nhân dịp 20/10")}
+                onClick={() => quickSearch("quà giáng sinh noel ý nghĩa")}
               >
-                💐 Bạn gái 20/10
+                🎄 Giáng sinh
               </button>
 
               <button
                 className="quick-chip"
-                onClick={() => quickSearch("quà sinh nhật bạn trai thiết thực")}
+                onClick={() => quickSearch("quà lễ phục sinh cho bé")}
               >
-                🎂 Bạn trai
+                🐣 Phục sinh
               </button>
 
               <button
                 className="quick-chip"
-                onClick={() => quickSearch("quà tặng mẹ nhân dịp 20/10 ý nghĩa")}
+                onClick={() => quickSearch("quà boy's day cho bạn trai")}
               >
-                🌸 Tặng Mẹ
+                👦 Boy's Day
               </button>
 
               <button
                 className="quick-chip"
-                onClick={() => quickSearch("quà tặng người yêu dưới 500k")}
+                onClick={() => quickSearch("quà valentine lãng mạn dưới 500k")}
               >
-                💰 Dưới 500K
+                💝 Valentine
+              </button>
+
+              <button
+                className="quick-chip"
+                onClick={() => quickSearch("quà halloween độc lạ")}
+              >
+                🎃 Halloween
               </button>
             </div>
 
@@ -1174,7 +1181,11 @@ function App() {
 
                       <option>Giáng sinh</option>
 
+                      <option>Phục sinh (Easter)</option>
+
                       <option>Halloween</option>
+
+                      <option>Ngày của Con trai (Boy's Day 19/11)</option>
 
                       <option>Tốt nghiệp</option>
 
@@ -1228,7 +1239,10 @@ function App() {
                       "👗 Thời trang",
                       "⚽ Thể thao",
                       "📷 Công nghệ",
-                      "☕ Cafe",
+                      "☕ Cafe & Trà",
+                      "🎨 Nghệ thuật / DIY",
+                      "🍳 Nấu ăn",
+                      "✈️ Du lịch",
                     ].map((interest) => (
                       <button
                         key={interest}

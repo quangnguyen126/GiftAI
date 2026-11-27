@@ -5360,7 +5360,7 @@ YÊU CẦU CỦA NGƯỜI DÙNG:
 - Độ tuổi: "${g.ageLabel || userRequest.age || "Chưa rõ"}"
 - Dịp tặng: "${g.occasionLabel || userRequest.occasion || "Chung"}"
 - Ngân sách: "${budgetText}"
-- Sở thích: "${getInterestText(userRequest.interests)}"
+- Sở thích: "${[getInterestText(userRequest.interests), ...(g.interestLabels || [])].filter(Boolean).join(", ") || "Không nêu cụ thể"}"
 
 DANH SÁCH ỨNG VIÊN ĐÃ QUA LỌC (${limitedProducts.length} món):
 ${JSON.stringify(
@@ -5373,11 +5373,12 @@ ${JSON.stringify(
 )}
 
 NHIỆM VỤ:
-1. Chọn tối đa ${maxRecommendations} món quà ĐÚNG ĐỐI TƯỢNG, ĐÚNG ĐỘ TUỔI, ĐÚNG GIỚI TÍNH, ĐÚNG NGÂN SÁCH và ĐA DẠNG NHẤT (ưu tiên nhiều loại quà khác nhau, tránh chọn toàn món trùng kiểu).
-2. TUYỆT ĐỐI KHÔNG chọn sản phẩm lệch lứa tuổi/giới tính (ví dụ: trẻ em nhỏ tuổi không gợi ý nước hoa, trang sức người lớn, mỹ phẩm; người lớn tuổi ưu tiên sức khỏe/trà/thư giãn).
-3. Viết "summary": 2 câu tư vấn tự nhiên, ấm áp, đúng người đúng dịp.
-4. Tạo "keywords": 4-6 thẻ đặc điểm ngắn gọn.
-5. Với mỗi món trong "rankings", viết "reason" 1 câu tiếng Việt ngắn gọn, thuyết phục gắn với người nhận & dịp tặng, "score" từ 84-98.
+1. Chọn tối đa ${maxRecommendations} món quà ĐÚNG ĐỐI TƯỢNG, ĐÚNG ĐỘ TUỔI, ĐÚNG GIỚI TÍNH, ĐÚNG SỞ THÍCH, ĐÚNG DỊP LỄ, ĐÚNG NGÂN SÁCH và ĐA DẠNG NHẤT.
+2. KẾT HỢP SỞ THÍCH THÔNG MINH: Nếu người dùng nêu rõ sở thích đặc thù (kể cả vượt khuôn mẫu lứa tuổi như "người già thích gaming", "mẹ thích chụp ảnh", "bé gái thích thể thao"...), HÃY ƯU TIÊN khoảng 50-70% quà đúng sở thích đó kết hợp cùng 30-50% quà chăm sóc/tiện ích phù hợp độ tuổi (ví dụ: đồ gaming êm ái dễ dùng + gối massage/trà thảo mộc cho người lớn tuổi mê chơi game).
+3. Nếu là dịp lễ đặc biệt (Giáng sinh, Phục sinh, Halloween, Boy's Day, Valentine...), ưu tiên các món mang đậm tinh thần dịp lễ đó kết hợp với người nhận.
+4. Viết "summary": 2 câu tư vấn tự nhiên, ấm áp, đúng người đúng sở thích đúng dịp.
+5. Tạo "keywords": 4-6 thẻ đặc điểm ngắn gọn.
+6. Với mỗi món trong "rankings", viết "reason" 1 câu tiếng Việt ngắn gọn, thuyết phục gắn với người nhận, sở thích & dịp tặng, "score" từ 84-98.
 
 Chỉ trả về JSON OBJECT thuần túy (không markdown, không giải thích):
 {
@@ -5646,7 +5647,22 @@ app.post("/api/recommend", async (req, res) => {
     const recSigs = new Set();
     const catCounts = new Map();
     const hasExplicit = activeGoals.explicitItems.length > 0;
-    const maxPerCat = hasExplicit ? MAX_RECOMMENDATIONS : 2;
+    const interestCatSet = new Set(activeGoals.interestCategories || []);
+    const isHolidayStrict = ["christmas", "easter", "halloween"].includes(activeGoals.occasionCode || "");
+    const getMaxPerCat = (cat) => {
+      if (hasExplicit) return MAX_RECOMMENDATIONS;
+      const cn = giftEngine.normalizeKeyword(cat);
+      if (interestCatSet.has(cn)) return 4;
+      if (
+        isHolidayStrict &&
+        (cn === "quà giáng sinh & lưu niệm" ||
+          cn === "quà phục sinh & lễ hội" ||
+          cn === "quà halloween & hóa trang")
+      ) {
+        return 5;
+      }
+      return 2;
+    };
 
     if (refined?.products && refined.products.length > 0) {
       const sorted = [...refined.products].sort((a, b) => (b.score || 0) - (a.score || 0));
@@ -5663,7 +5679,7 @@ app.post("/api/recommend", async (req, res) => {
         const sig = giftEngine.getTitleSignature(item.name);
         const cat = evalRes.effectiveCategory || item.category;
         if (recIds.has(pid) || (sig && recSigs.has(sig))) continue;
-        if ((catCounts.get(cat) || 0) >= maxPerCat) continue;
+        if ((catCounts.get(cat) || 0) >= getMaxPerCat(cat)) continue;
 
         recIds.add(pid);
         if (sig) recSigs.add(sig);

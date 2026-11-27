@@ -251,6 +251,10 @@ const KNOWN_GOOD_DB_CATEGORIES = new Set([
   "Đồ Dùng & Phụ Kiện Bé",
   "Sách & Truyện Thiếu Nhi",
   "Gấu Bông & Quà Cute",
+  "Quà Phục Sinh & Lễ Hội",
+  "Âm Nhạc & Nhạc Cụ",
+  "Nghệ Thuật & DIY",
+  "Du Lịch & Đời Sống",
   "Quà Khai Trương & Phong Thủy",
   "Quà Tết & Sức Khỏe",
   "Quà Sức Khỏe Cao Cấp",
@@ -409,6 +413,39 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
     }
   }
 
+  // 1.4. Nhóm Quà Phục Sinh & Lễ Hội (Easter)
+  if (
+    n.includes("phục sinh") ||
+    n.includes("easter") ||
+    n.includes("trứng phục sinh") ||
+    n.includes("thỏ phục sinh") ||
+    (n.includes("trứng") && (n.includes("kinder") || n.includes("tô màu") || n.includes("vẽ trứng"))) ||
+    existingCategory === "Quà Phục Sinh & Lễ Hội"
+  ) {
+    return {
+      valid: true,
+      category: "Quà Phục Sinh & Lễ Hội",
+      tags: "phục sinh easter trứng phục sinh thỏ phục sinh socola trứng tô màu trẻ em gia đình",
+    };
+  }
+
+  // 1.4b. Nhóm Quà Giáng Sinh & Lưu Niệm (ưu tiên nhận diện sớm các món Giáng sinh/Noel)
+  if (
+    n.includes("giáng sinh") ||
+    n.includes("noel") ||
+    n.includes("cây thông") ||
+    n.includes("tuần lộc") ||
+    n.includes("quả cầu tuyết") ||
+    n.includes("tất len giáng sinh") ||
+    existingCategory === "Quà Giáng Sinh & Lưu Niệm"
+  ) {
+    return {
+      valid: true,
+      category: "Quà Giáng Sinh & Lưu Niệm",
+      tags: "giáng sinh noel christmas cây thông quả cầu tuyết tuần lộc hộp nhạc khăn len lưu niệm",
+    };
+  }
+
   // 1.5. Ưu tiên nhận diện Sách & Truyện Thiếu Nhi sớm để sách về búp bê/gấu không bị xếp nhầm sang đồ chơi/gấu bông
   if (
     n.includes("truyện tranh") ||
@@ -517,7 +554,42 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
     };
   }
 
-  // 6. Nhóm Đồ Chơi & Mô Hình (LEGO, xếp hình, xe điều khiển, robot, khủng long, rubik)
+  // 5.5. Nhóm Nghệ Thuật & DIY (Tranh số hóa, nhà gỗ DIY, đan len, tranh đính đá, LEGO hoa)
+  if (
+    n.includes("tranh số hóa") ||
+    n.includes("tô màu theo số") ||
+    n.includes("nhà gỗ diy") ||
+    n.includes("tự lắp ráp") ||
+    n.includes("đan len") ||
+    n.includes("móc len") ||
+    n.includes("tranh đính đá") ||
+    (n.includes("hoa") && (n.includes("lego") || n.includes("xếp hình"))) ||
+    existingCategory === "Nghệ Thuật & DIY"
+  ) {
+    return {
+      valid: true,
+      category: "Nghệ Thuật & DIY",
+      tags: "nghệ thuật diy tranh số hóa nhà gỗ diy đan len móc len tranh đính đá handmade sáng tạo",
+    };
+  }
+
+  // 5.6. Nhóm Âm Nhạc & Nhạc Cụ
+  if (
+    n.includes("kalimba") ||
+    n.includes("ukulele") ||
+    n.includes("micro karaoke") ||
+    n.includes("nhạc cụ") ||
+    n.includes("đàn guitar") ||
+    existingCategory === "Âm Nhạc & Nhạc Cụ"
+  ) {
+    return {
+      valid: true,
+      category: "Âm Nhạc & Nhạc Cụ",
+      tags: "âm nhạc nhạc cụ kalimba ukulele micro karaoke thư giãn",
+    };
+  }
+
+  // 6. Nhóm Đồ Chơi & Mô Hình (LEGO, xếp hình, xe điều khiển, robot, khủng long, rubik, gundam, board game)
   if (
     !isHalloweenItem &&
     (n.includes("đồ chơi") ||
@@ -525,6 +597,12 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
       n.includes("xếp hình") ||
       n.includes("lắp ráp") ||
       n.includes("lắp ghép") ||
+      n.includes("gundam") ||
+      n.includes("bandai") ||
+      n.includes("board game") ||
+      n.includes("mèo nổ") ||
+      n.includes("rút gỗ") ||
+      n.includes("cờ vua") ||
       n.includes("xe điều khiển") ||
       n.includes("ô tô điều khiển") ||
       n.includes("khủng long") ||
@@ -533,6 +611,7 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
       n.includes("rubik") ||
       n.includes("đường đua") ||
       n.includes("xe đua") ||
+      n.includes("siêu xe") ||
       n.includes("qman") ||
       n.includes("toonykids") ||
       n.includes("carbot") ||
@@ -542,7 +621,7 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
     return {
       valid: true,
       category: "Đồ Chơi & Mô Hình",
-      tags: "đồ chơi lego xếp hình lắp ráp xe điều khiển robot khủng long rubik bé trai bé gái trẻ em thiếu nhi sinh nhật",
+      tags: "đồ chơi lego xếp hình lắp ráp gundam board game cờ vua xe điều khiển robot khủng long rubik bé trai trẻ em",
     };
   }
 
@@ -568,12 +647,12 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
     };
   }
 
-  // 8. Nhóm Halloween
+  // 8. Nhóm Halloween (chỉ nhận kẹo có yếu tố Halloween/mắt/trolli/bí ngô, tránh nhầm kẹo hồng sâm/canxi)
   if (
     isHalloweenItem ||
     n.includes("nhện giả") ||
-    n.includes("kẹo mút") ||
-    n.includes("kẹo dẻo")
+    ((n.includes("kẹo mút") || n.includes("kẹo dẻo")) &&
+      (n.includes("halloween") || n.includes("trolli") || n.includes("mắt") || n.includes("bí ngô") || n.includes("ma ")))
   ) {
     return {
       valid: true,
@@ -625,17 +704,23 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
     n.includes("standee") ||
     n.includes("máy chơi game") ||
     n.includes("tay cầm chơi game") ||
+    n.includes("gamepad") ||
     n.includes("chuột gaming") ||
     n.includes("chuột không dây gaming") ||
     n.includes("bàn phím cơ") ||
     n.includes("bàn phím gaming") ||
     n.includes("tai nghe gaming") ||
-    n.includes("lót chuột")
+    n.includes("lót chuột") ||
+    n.includes("soundbar") ||
+    n.includes("sò lạnh") ||
+    n.includes("tản nhiệt điện thoại") ||
+    n.includes("game thủ") ||
+    existingCategory === "Gaming & Công Nghệ"
   ) {
     return {
       valid: true,
       category: "Gaming & Công Nghệ",
-      tags: "gaming công nghệ bàn phím cơ chuột gaming tay cầm chơi game em trai bạn trai",
+      tags: "gaming công nghệ bàn phím cơ chuột gaming tay cầm chơi game máy chơi game retro game thủ",
     };
   }
 
@@ -710,12 +795,13 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
     n.includes("chậu ngâm chân") ||
     n.includes("máy đo huyết áp") ||
     n.includes("súng massage") ||
-    n.includes("gối cao su non")
+    n.includes("gối cao su non") ||
+    n.includes("cờ tướng")
   ) {
     return {
       valid: true,
       category: "Sức Khỏe & Gia Đình",
-      tags: "máy massage cổ vai gáy bồn ngâm chân máy đo huyết áp gối cao su non sức khỏe bố mẹ ông bà người lớn tuổi",
+      tags: "máy massage cổ vai gáy bồn ngâm chân máy đo huyết áp gối cao su non cờ tướng sức khỏe bố mẹ ông bà người lớn tuổi",
     };
   }
 
@@ -740,11 +826,20 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
     };
   }
 
-  if (n.includes("socola") || n.includes("chocolate")) {
+  if (
+    n.includes("socola") ||
+    n.includes("chocolate") ||
+    n.includes("ferrero") ||
+    n.includes("nhẫn đôi") ||
+    n.includes("vòng tay đôi") ||
+    n.includes("cốc đôi") ||
+    n.includes("ly đôi") ||
+    n.includes("macaron")
+  ) {
     return {
       valid: true,
       category: "Quà Valentine & Kỷ Niệm",
-      tags: "socola valentine 14/2 quà tặng bạn gái bạn trai người yêu kỷ niệm",
+      tags: "socola valentine 14/2 14/3 nhẫn đôi vòng tay đôi cặp đôi quà tặng bạn gái bạn trai người yêu kỷ niệm",
     };
   }
 
@@ -934,12 +1029,17 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
     n.includes("bóp nam") ||
     n.includes("thắt lưng") ||
     n.includes("dây nịt") ||
-    n.includes("cà vạt")
+    n.includes("cà vạt") ||
+    n.includes("bật lửa") ||
+    n.includes("zippo") ||
+    n.includes("túi đeo chéo nam") ||
+    n.includes("dây chuyền nam") ||
+    n.includes("dụng cụ sửa chữa đa năng")
   ) {
     return {
       valid: true,
       category: "Phụ Kiện Nam",
-      tags: "ví da nam thắt lưng da cà vạt phụ kiện nam bạn trai chồng bố sếp sinh nhật",
+      tags: "ví da nam thắt lưng da cà vạt bật lửa túi đeo chéo nam phụ kiện nam boy day bạn trai chồng bố sếp sinh nhật",
     };
   }
 
@@ -1094,14 +1194,26 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
   if (
     n.includes("yoga") ||
     n.includes("cầu lông") ||
+    n.includes("pickleball") ||
+    n.includes("bóng đá") ||
+    n.includes("dây nhảy") ||
     n.includes("tập gym") ||
+    n.includes("tập tay") ||
     n.includes("thể thao") ||
     n.includes("bình nước")
   ) {
     return {
       valid: true,
       category: "Thể Thao & Sức Khỏe",
-      tags: "thảm tập yoga vợt cầu lông túi thể thao tập gym sức khỏe",
+      tags: "thảm tập yoga vợt cầu lông vợt pickleball bóng đá dây nhảy túi thể thao tập gym sức khỏe",
+    };
+  }
+
+  if (n.includes("gối cổ") || n.includes("túi đựng mỹ phẩm") || existingCategory === "Du Lịch & Đời Sống") {
+    return {
+      valid: true,
+      category: "Du Lịch & Đời Sống",
+      tags: "du lịch gối cổ chữ u túi đựng mỹ phẩm tiện ích văn phòng",
     };
   }
 
@@ -1935,6 +2047,326 @@ const SEGMENT_ISOLATION = {
 };
 
 // =====================================================
+// 4.5. INTEREST PROFILES (KẾT HỢP SỞ THÍCH VƯỢT ĐỊNH KIẾN ĐỘ TUỔI / GIỚI TÍNH)
+// Ví dụ: "người già thích gaming", "mẹ thích chụp ảnh", "bé gái thích thể thao"...
+// =====================================================
+
+const INTEREST_PROFILES = {
+  gaming: {
+    triggers: [
+      "gaming",
+      "chơi game",
+      "game thủ",
+      "mê game",
+      "thích game",
+      "tay cầm",
+      "gamepad",
+      "bàn phím cơ",
+      "chuột gaming",
+      "console",
+      "playstation",
+      "esport",
+      "gundam",
+      "board game",
+    ],
+    wordTriggers: ["game"],
+    categories: ["Gaming & Công Nghệ", "Công Nghệ & Âm Thanh", "Đồ Chơi & Mô Hình"],
+    items: [
+      "bàn phím cơ không dây",
+      "chuột gaming không dây",
+      "tai nghe gaming êm tai",
+      "tay cầm chơi game bluetooth",
+      "máy chơi game cầm tay retro",
+      "lót chuột led rgb",
+      "loa gaming",
+    ],
+    unblockWords: [
+      "gaming",
+      "bàn phím",
+      "chuột",
+      "chuột gaming",
+      "tay cầm",
+      "game",
+      "máy chơi game",
+      "tai nghe",
+      "loa",
+      "loa bluetooth",
+      "mô hình",
+      "gundam",
+      "board game",
+      "đồ chơi",
+    ],
+    label: "Gaming & Chơi game",
+  },
+  tech: {
+    triggers: [
+      "công nghệ",
+      "tech",
+      "đồ công nghệ",
+      "smartwatch",
+      "đồng hồ thông minh",
+      "máy đọc sách",
+      "gadget",
+      "điện tử",
+    ],
+    wordTriggers: [],
+    categories: [
+      "Công Nghệ & Âm Thanh",
+      "Công Nghệ & Thể Thao",
+      "Công Nghệ & Phụ Kiện",
+      "Công Nghệ & Nhiếp Ảnh",
+    ],
+    items: [
+      "tai nghe bluetooth chống ồn",
+      "đồng hồ thông minh",
+      "loa bluetooth",
+      "sạc dự phòng",
+      "chuột công thái học",
+      "máy đọc sách",
+    ],
+    unblockWords: [
+      "tai nghe",
+      "loa bluetooth",
+      "sạc dự phòng",
+      "chuột",
+      "đồng hồ thông minh",
+      "công nghệ",
+    ],
+    label: "Công nghệ",
+  },
+  music: {
+    triggers: [
+      "âm nhạc",
+      "nghe nhạc",
+      "ca hát",
+      "karaoke",
+      "nhạc cụ",
+      "guitar",
+      "ukulele",
+      "kalimba",
+      "mê nhạc",
+      "thích nhạc",
+    ],
+    wordTriggers: ["nhạc"],
+    categories: ["Công Nghệ & Âm Thanh", "Âm Nhạc & Nhạc Cụ"],
+    items: [
+      "tai nghe bluetooth chống ồn",
+      "loa bluetooth chính hãng",
+      "đàn kalimba",
+      "đàn ukulele",
+      "đài radio bluetooth",
+      "micro karaoke bluetooth",
+    ],
+    unblockWords: ["tai nghe", "loa bluetooth", "loa", "nhạc", "karaoke", "kalimba", "ukulele"],
+    label: "Âm nhạc",
+  },
+  sports: {
+    triggers: [
+      "thể thao",
+      "tập gym",
+      "yoga",
+      "cầu lông",
+      "pickleball",
+      "bóng đá",
+      "chạy bộ",
+      "vận động",
+      "thể dục",
+    ],
+    wordTriggers: ["gym"],
+    categories: ["Thể Thao & Sức Khỏe", "Công Nghệ & Thể Thao"],
+    items: [
+      "vợt pickleball",
+      "vợt cầu lông",
+      "thảm tập yoga",
+      "đồng hồ thể thao",
+      "túi trống thể thao",
+      "bóng đá",
+      "dây nhảy thông minh",
+    ],
+    unblockWords: ["thể thao", "yoga", "cầu lông", "pickleball", "bóng đá", "túi trống", "gym"],
+    label: "Thể thao",
+  },
+  books: {
+    triggers: [
+      "đọc sách",
+      "mê sách",
+      "thích sách",
+      "sách hay",
+      "tri thức",
+      "tiểu thuyết",
+      "truyện tranh",
+      "book",
+    ],
+    wordTriggers: ["sách"],
+    categories: ["Sách & Tri Thức", "Sách & Truyện Thiếu Nhi"],
+    items: ["sách hay", "sách dưỡng sinh sức khỏe", "truyện tranh", "đèn đọc sách"],
+    unblockWords: ["sách", "truyện"],
+    label: "Đọc sách",
+  },
+  art_diy: {
+    triggers: [
+      "nghệ thuật",
+      "vẽ tranh",
+      "tô màu",
+      "handmade",
+      "thủ công",
+      "đan len",
+      "móc len",
+      "diy",
+      "lắp ráp",
+      "xếp hình",
+      "lego",
+      "tranh số hóa",
+      "tranh đính đá",
+    ],
+    wordTriggers: ["vẽ"],
+    categories: ["Nghệ Thuật & DIY", "Học Tập & Mỹ Thuật", "Đồ Chơi & Mô Hình"],
+    items: [
+      "tranh tô màu theo số hóa",
+      "mô hình nhà gỗ diy",
+      "lego hoa trang trí",
+      "bộ đan len handmade",
+      "bộ màu nước vẽ tranh",
+      "tranh đính đá",
+    ],
+    unblockWords: ["lego", "xếp hình", "lắp ráp", "mô hình", "vẽ", "tô màu", "diy", "tranh", "đồ chơi"],
+    label: "Nghệ thuật & DIY",
+  },
+  coffee_tea: {
+    triggers: ["cà phê", "cafe", "coffee", "pha chế", "espresso", "trà đạo", "uống trà", "thích trà"],
+    wordTriggers: [],
+    categories: ["Văn Phòng & Cafe", "Gia Dụng & Trà Đạo", "Trà & Sức Khỏe"],
+    items: [
+      "máy pha cà phê espresso mini",
+      "ấm rót cổ ngỗng pour over",
+      "phin pha cà phê cao cấp",
+      "cốc sứ giữ nhiệt",
+      "bộ ấm chén trà",
+      "trà ô long",
+    ],
+    unblockWords: ["cà phê", "cafe", "trà", "ấm chén", "cốc sứ"],
+    label: "Cafe & Trà đạo",
+  },
+  cooking: {
+    triggers: ["nấu ăn", "làm bánh", "nhà bếp", "ẩm thực", "nội trợ", "đầu bếp"],
+    wordTriggers: [],
+    categories: ["Quà Tân Gia & Gia Dụng", "Sách & Tri Thức"],
+    items: [
+      "nồi chiên không dầu",
+      "bộ dao làm bếp nhật",
+      "máy làm sữa hạt",
+      "nồi lẩu điện mini",
+      "sách nấu ăn làm bánh",
+    ],
+    unblockWords: ["nồi chiên", "bếp", "dao", "nấu ăn", "làm bánh"],
+    label: "Nấu ăn & Ẩm thực",
+  },
+  photography_travel: {
+    triggers: ["chụp ảnh", "nhiếp ảnh", "máy ảnh", "du lịch", "phượt", "đi chơi xa", "travel"],
+    wordTriggers: [],
+    categories: ["Công Nghệ & Nhiếp Ảnh", "Du Lịch & Đời Sống", "Văn Phòng & Đời Sống"],
+    items: [
+      "máy ảnh chụp lấy liền instax",
+      "gậy chụp ảnh tripod",
+      "gối cổ chữ u cao su non",
+      "túi du lịch chống nước",
+      "bình giữ nhiệt du lịch",
+    ],
+    unblockWords: ["máy ảnh", "camera", "instax", "tripod", "du lịch", "gối cổ"],
+    label: "Chụp ảnh & Du lịch",
+  },
+  beauty: {
+    triggers: ["làm đẹp", "mỹ phẩm", "skincare", "chăm sóc da", "trang điểm", "makeup"],
+    wordTriggers: [],
+    categories: ["Mỹ Phẩm & Làm Đẹp", "Nước Hoa & Làm Đẹp"],
+    items: ["son môi", "máy rửa mặt", "serum dưỡng da", "nước hoa", "máy sấy tóc ion âm"],
+    unblockWords: ["mỹ phẩm", "dưỡng da", "skincare", "máy rửa mặt", "son môi", "nước hoa"],
+    label: "Làm đẹp",
+  },
+  fashion: {
+    triggers: ["thời trang", "phối đồ", "mặc đẹp", "fashion"],
+    wordTriggers: [],
+    categories: ["Thời Trang Nữ", "Thời Trang Nam", "Thời Trang & Phụ Kiện"],
+    items: ["túi xách thời trang", "đồng hồ thời trang", "áo polo", "khăn choàng", "kính mát"],
+    unblockWords: ["thời trang", "túi xách", "đồng hồ", "khăn", "kính mát"],
+    label: "Thời trang",
+  },
+  plush_cute: {
+    triggers: ["gấu bông", "thú bông", "capybara", "kuromi", "thích mèo", "thích chó"],
+    wordTriggers: [],
+    categories: ["Gấu Bông & Quà Cute"],
+    items: ["gấu bông capybara", "gấu bông dễ thương", "thú nhồi bông mềm mịn"],
+    unblockWords: ["gấu bông", "thú nhồi bông", "capybara", "kuromi", "shiba"],
+    label: "Gấu bông & Dễ thương",
+  },
+  scent_relax: {
+    triggers: ["nến thơm", "tinh dầu", "thư giãn", "thơm phòng", "spa"],
+    wordTriggers: [],
+    categories: ["Nến Thơm & Thư Giãn"],
+    items: ["nến thơm tinh dầu", "máy xông khuếch tán tinh dầu"],
+    unblockWords: ["nến thơm", "tinh dầu", "máy xông"],
+    label: "Nến thơm & Thư giãn",
+  },
+};
+
+function extractUserInterests(fullText, recipientCode, effectiveGender) {
+  const isChild = ["child_girl", "child_boy", "kids"].includes(recipientCode);
+  const matchedKeys = [];
+  const interestCategories = new Set();
+  const interestCategoriesOriginal = [];
+  const interestUnblockWords = new Set();
+  const interestItems = [];
+  const interestLabels = [];
+
+  for (const [key, prof] of Object.entries(INTEREST_PROFILES)) {
+    // An toàn độ tuổi: trẻ em nhỏ tuổi không mở khóa mỹ phẩm người lớn/cà phê dù có từ tương tự
+    if (isChild && (key === "beauty" || key === "coffee_tea")) continue;
+
+    const hit =
+      prof.triggers.some((t) => fullText.includes(t)) ||
+      (prof.wordTriggers || []).some((w) => hasWholeWord(fullText, w));
+
+    if (!hit) continue;
+
+    matchedKeys.push(key);
+    interestLabels.push(prof.label);
+
+    let cats = [...prof.categories];
+    if (key === "books") {
+      cats = isChild ? ["Sách & Truyện Thiếu Nhi"] : ["Sách & Tri Thức"];
+    } else if (key === "fashion") {
+      if (isChild) cats = ["Đồ Dùng & Phụ Kiện Bé"];
+      else if (effectiveGender === "Nam") cats = ["Thời Trang Nam", "Phụ Kiện Nam", "Đồng Hồ & Phụ Kiện Nam"];
+      else cats = ["Thời Trang Nữ", "Trang Sức & Phụ Kiện Nữ", "Thời Trang & Phụ Kiện"];
+    } else if (key === "gaming" && isChild) {
+      cats = ["Đồ Chơi & Mô Hình", "Gaming & Công Nghệ"];
+    } else if (key === "art_diy" && isChild) {
+      cats = ["Học Tập & Mỹ Thuật", "Đồ Chơi & Mô Hình", "Nghệ Thuật & DIY"];
+    }
+
+    for (const c of cats) {
+      interestCategories.add(normalizeKeyword(c));
+      interestCategoriesOriginal.push(c);
+    }
+    for (const w of prof.unblockWords) {
+      interestUnblockWords.add(normalizeKeyword(w));
+    }
+    for (const it of prof.items) {
+      interestItems.push(it);
+    }
+  }
+
+  return {
+    matchedKeys,
+    interestCategories: Array.from(interestCategories),
+    interestCategoriesOriginal: Array.from(new Set(interestCategoriesOriginal)),
+    interestUnblockWords: Array.from(interestUnblockWords),
+    interestItems: Array.from(new Set(interestItems)),
+    interestLabels: Array.from(new Set(interestLabels)),
+  };
+}
+
+// =====================================================
 // 5. DETECT GIFT GOALS (PHÂN TÍCH SÂU ĐỐI TƯỢNG + TUỔI + GIỚI TÍNH + DỊP + KINH PHÍ + SỞ THÍCH)
 // =====================================================
 
@@ -2072,13 +2504,36 @@ function detectGiftGoals({
     occasionLabel = "Mừng tân gia";
     occasionKeywords = ["tân gia", "gốm sứ", "ấm chén", "bát đĩa", "tinh dầu"];
   } else if (
+    fullText.includes("phục sinh") ||
+    fullText.includes("easter")
+  ) {
+    occasionCode = "easter";
+    occasionLabel = "Lễ Phục Sinh (Easter)";
+    occasionKeywords = ["phục sinh", "easter", "trứng", "thỏ", "socola", "tô màu"];
+  } else if (
+    fullText.includes("boy day") ||
+    fullText.includes("boy's day") ||
+    fullText.includes("boys day") ||
+    fullText.includes("ngày của con trai") ||
+    fullText.includes("ngày con trai") ||
+    fullText.includes("quốc tế nam giới") ||
+    fullText.includes("19/11") ||
+    fullText.includes("19-11") ||
+    fullText.includes("6/4") ||
+    fullText.includes("6-4")
+  ) {
+    occasionCode = "boys_day";
+    occasionLabel = "Ngày Quốc tế Nam giới / Boy's Day";
+    occasionKeywords = ["nam", "đồng hồ nam", "ví da", "gaming", "mô hình", "thể thao"];
+    impliedGenderFromOccasion = "Nam";
+  } else if (
     fullText.includes("giáng sinh") ||
     fullText.includes("noel") ||
     fullText.includes("christmas")
   ) {
     occasionCode = "christmas";
     occasionLabel = "Lễ Giáng sinh (Noel)";
-    occasionKeywords = ["giáng sinh", "noel", "quả cầu tuyết", "khăn len"];
+    occasionKeywords = ["giáng sinh", "noel", "cây thông", "quả cầu tuyết", "tuần lộc", "khăn len"];
   } else if (
     fullText.includes("kỷ niệm") ||
     fullText.includes("anniversary") ||
@@ -2155,6 +2610,8 @@ function detectGiftGoals({
     ageGroup === "child" ||
     fullText.includes("bé gái") ||
     fullText.includes("bé trai") ||
+    fullText.includes("cho bé") ||
+    fullText.includes("tặng bé") ||
     fullText.includes("trẻ em") ||
     fullText.includes("trẻ nhỏ") ||
     fullText.includes("con nhỏ") ||
@@ -2437,19 +2894,29 @@ function detectGiftGoals({
     recipientKeywords = ["nam", "tai nghe", "ví da", "đồng hồ nam", "áo polo", "công nghệ"];
   }
 
-  // Fallback dịp 20/10 hoặc 8/3 nếu chưa có đối tượng
+  // Fallback dịp 20/10, 8/3 hoặc Boy's Day nếu chưa có đối tượng
   if (!recipientCode && (occasionCode === "20/10" || occasionCode === "8/3")) {
     recipientCode = "female_partner";
     recipientLabel = "Phái đẹp (Bạn gái / Vợ / Mẹ)";
     effectiveGender = "Nữ";
     recipientKeywords = ["bạn gái", "nữ", "20/10", "8/3", "phụ nữ"];
+  } else if (!recipientCode && occasionCode === "boys_day") {
+    recipientCode = "male_peer";
+    recipientLabel = "Nam giới / Bạn nam";
+    effectiveGender = "Nam";
+    recipientKeywords = ["nam", "bạn trai", "đồng hồ nam", "ví da", "gaming", "thể thao"];
   }
 
   // 4. Phân tích Ngân sách (Budget)
   const { minPrice, maxPrice } = parseBudgetRange(budNorm, fullText);
 
-  // 5. Cho phép Đèn / Gaming / Mô hình khi phù hợp với đối tượng hoặc người dùng yêu cầu
+  // 4.5. Phân tích Sở thích chuyên sâu (hỗ trợ vượt định kiến lứa tuổi/giới tính như "người già thích gaming")
+  const userInterests = extractUserInterests(fullText, recipientCode, effectiveGender);
+
+  // 5. Cho phép Đèn / Gaming / Mô hình khi phù hợp với đối tượng hoặc người dùng nêu sở thích
   const allowLampOrGaming =
+    userInterests.matchedKeys.includes("gaming") ||
+    userInterests.matchedKeys.includes("art_diy") ||
     hasWholeWord(fullText, "đèn") ||
     hasWholeWord(fullText, "led") ||
     fullText.includes("pixel") ||
@@ -2457,6 +2924,7 @@ function detectGiftGoals({
     hasWholeWord(fullText, "game") ||
     fullText.includes("gaming") ||
     fullText.includes("mô hình") ||
+    occasionCode === "boys_day" ||
     recipientCode === "child_boy" ||
     recipientCode === "child_girl" ||
     recipientCode === "kids" ||
@@ -3066,10 +3534,41 @@ function detectGiftGoals({
     goalCategories = ["Quà Tân Gia & Gia Dụng", "Gia Dụng & Trà Đạo", "Nến Thơm & Thư Giãn", "Quà Khai Trương & Phong Thủy"];
     goalItems = ["bộ bát đĩa gốm sứ", "máy xông tinh dầu", "bộ ấm chén trà", "bộ ly thủy tinh pha lê", "nồi chiên không dầu", "mèo thần tài"];
     goalSearchQueries = ["bộ bát đĩa gốm sứ quà tân gia", "máy xông tinh dầu phòng khách", "bộ ấm chén gốm sứ bát tràng", "bộ ly thủy tinh pha lê"];
+  } else if (occasionCode === "valentine" || occasionCode === "white_valentine" || occasionCode === "anniversary") {
+    goalCategories = [
+      "Quà Valentine & Kỷ Niệm",
+      "Hoa & Quà Lãng Mạn",
+      "Gấu Bông & Quà Cute",
+      "Nến Thơm & Thư Giãn",
+      "Trang Sức & Phụ Kiện Nữ",
+      "Mỹ Phẩm & Làm Đẹp",
+      "Nước Hoa & Làm Đẹp",
+      "Quà Lưu Niệm & Kỷ Niệm",
+    ];
+    goalItems = [
+      "socola valentine nama ferrero",
+      "hoa hồng sáp hộp quà",
+      "nhẫn đôi vòng tay đôi",
+      "gấu bông dễ thương",
+      "đèn ngủ 3d tình yêu",
+      "nến thơm lãng mạn",
+      "cốc đôi tình nhân",
+      "album khung ảnh kỷ niệm",
+    ];
+    goalSearchQueries = [
+      "hộp quà socola tươi valentine",
+      "hoa hồng sáp hộp quà lãng mạn",
+      "vòng tay đôi cặp đôi tình yêu",
+      "gấu bông kèm hoa sáp hộp quà",
+    ];
   } else if (occasionCode === "christmas") {
     goalCategories = ["Quà Giáng Sinh & Lưu Niệm", "Nến Thơm & Thư Giãn", "Gấu Bông & Quà Cute", "Văn Phòng & Cafe"];
-    goalItems = ["khăn len giáng sinh", "quả cầu tuyết phát nhạc", "nến thơm tinh dầu", "gấu bông cute", "cốc sứ giữ nhiệt"];
-    goalSearchQueries = ["quả cầu tuyết phát nhạc giáng sinh", "khăn choàng cổ len hộp quà", "set nến thơm tinh dầu", "cốc sứ giữ nhiệt"];
+    goalItems = ["cây thông noel mini", "quả cầu tuyết phát nhạc", "khăn len giáng sinh", "gấu bông ông già noel", "nến thơm giáng sinh", "cốc sứ giáng sinh"];
+    goalSearchQueries = ["cây thông noel mini để bàn giáng sinh", "quả cầu tuyết phát nhạc giáng sinh", "gấu bông ông già noel tuần lộc", "khăn choàng cổ len giáng sinh"];
+  } else if (occasionCode === "easter") {
+    goalCategories = ["Quà Phục Sinh & Lễ Hội", "Gấu Bông & Quà Cute", "Học Tập & Mỹ Thuật", "Quà Valentine & Kỷ Niệm"];
+    goalItems = ["trứng phục sinh đồ chơi", "gấu bông thỏ phục sinh", "socola trứng kinder", "bộ tô màu vẽ trứng", "đèn ngủ hình thỏ", "cốc sứ hình thỏ"];
+    goalSearchQueries = ["trứng phục sinh đồ chơi lễ phục sinh", "gấu bông thỏ trắng dễ thương", "socola trứng kinder bất ngờ", "bộ tô màu vẽ trứng sáng tạo"];
   } else if (occasionCode === "halloween") {
     goalCategories = ["Quà Halloween & Hóa Trang", "Gấu Bông & Quà Cute", "Văn Phòng & Cafe"];
     goalItems = ["đèn bí ngô phát sáng", "mặt nạ hóa trang halloween", "áo choàng phù thủy", "kẹo mút halloween", "băng đô cài tóc bí ngô"];
@@ -3129,62 +3628,28 @@ function detectGiftGoals({
     ];
   }
 
-  // 8. Bổ sung theo Sở thích (Interests) nếu người dùng chọn
-  if (fullText.includes("sách") || fullText.includes("book")) {
-    if (recipientCode === "child_girl" || recipientCode === "child_boy" || recipientCode === "kids") {
-      goalItems.unshift("truyện tranh cổ tích thiếu nhi");
-      goalCategories.unshift("Sách & Truyện Thiếu Nhi");
-    } else {
-      goalItems.unshift("sách hay");
-      goalCategories.unshift("Sách & Tri Thức");
-    }
+  // 7.5. Phủ ưu tiên Dịp lễ đặc biệt (Giáng sinh, Phục sinh, Halloween, Valentine, Boy's Day) lên đầu dù đã chọn bất kỳ đối tượng nào!
+  if (occasionCode === "christmas") {
+    goalCategories.unshift("Quà Giáng Sinh & Lưu Niệm");
+    goalItems.unshift("cây thông noel mini", "quả cầu tuyết giáng sinh", "khăn len giáng sinh", "gấu bông tuần lộc");
+  } else if (occasionCode === "easter") {
+    goalCategories.unshift("Quà Phục Sinh & Lễ Hội");
+    goalItems.unshift("trứng phục sinh", "gấu bông thỏ phục sinh", "socola trứng kinder", "bộ tô màu vẽ trứng");
+  } else if (occasionCode === "halloween") {
+    goalCategories.unshift("Quà Halloween & Hóa Trang");
+    goalItems.unshift("đèn bí ngô halloween", "mặt nạ hóa trang", "kẹo halloween");
+  } else if (occasionCode === "valentine" || occasionCode === "white_valentine") {
+    goalCategories.unshift("Quà Valentine & Kỷ Niệm", "Hoa & Quà Lãng Mạn");
+    goalItems.unshift("socola valentine", "hoa hồng sáp", "vòng tay đôi", "nhẫn đôi");
+  } else if (occasionCode === "boys_day" && !["child_boy", "kids", "senior_male"].includes(recipientCode)) {
+    goalCategories.unshift("Đồng Hồ & Phụ Kiện Nam", "Phụ Kiện Nam", "Gaming & Công Nghệ", "Thể Thao & Sức Khỏe", "Đồ Chơi & Mô Hình");
+    goalItems.unshift("đồng hồ thể thao nam", "mô hình gundam siêu xe", "ví da nam", "tai nghe bluetooth", "bàn phím cơ gaming");
   }
-  if (
-    (fullText.includes("làm đẹp") || fullText.includes("mỹ phẩm")) &&
-    !["child_girl", "child_boy", "kids"].includes(recipientCode)
-  ) {
-    goalItems.unshift("son môi", "mỹ phẩm dưỡng da", "nước hoa");
-    goalCategories.unshift("Mỹ Phẩm & Làm Đẹp", "Nước Hoa & Làm Đẹp");
-  }
-  if (fullText.includes("thời trang")) {
-    if (recipientCode === "child_girl" || recipientCode === "child_boy") {
-      goalItems.unshift("balo đi học dễ thương", "đồng hồ trẻ em");
-      goalCategories.unshift("Đồ Dùng & Phụ Kiện Bé");
-    } else if (effectiveGender === "Nam") {
-      goalItems.unshift("áo polo nam", "ví da nam", "đồng hồ nam");
-      goalCategories.unshift("Thời Trang Nam", "Phụ Kiện Nam");
-    } else {
-      goalItems.unshift("túi xách nữ", "khăn choàng", "đồng hồ nữ");
-      goalCategories.unshift("Thời Trang Nữ", "Trang Sức & Phụ Kiện Nữ");
-    }
-  }
-  if (fullText.includes("âm nhạc") || fullText.includes("nhạc")) {
-    goalItems.unshift("tai nghe bluetooth", "loa bluetooth");
-    goalCategories.unshift("Công Nghệ & Âm Thanh");
-  }
-  if (fullText.includes("công nghệ") || fullText.includes("tech")) {
-    goalItems.unshift("tai nghe bluetooth", "đồng hồ thông minh", "sạc dự phòng");
-    goalCategories.unshift("Công Nghệ & Âm Thanh", "Công Nghệ & Thể Thao", "Công Nghệ & Phụ Kiện");
-  }
-  if (fullText.includes("gaming") || fullText.includes("game")) {
-    goalItems.unshift("bàn phím cơ", "chuột gaming", "tay cầm chơi game");
-    goalCategories.unshift("Gaming & Công Nghệ");
-  }
-  if (
-    (fullText.includes("cafe") || fullText.includes("cà phê")) &&
-    !["child_girl", "child_boy", "kids"].includes(recipientCode)
-  ) {
-    goalItems.unshift("cốc sứ giữ nhiệt", "cà phê đặc sản");
-    goalCategories.unshift("Văn Phòng & Cafe");
-  }
-  if (fullText.includes("thể thao") || fullText.includes("gym") || fullText.includes("yoga")) {
-    if (recipientCode === "child_boy" || recipientCode === "child_girl" || recipientCode === "kids") {
-      goalItems.unshift("xe trượt scooter", "đồng hồ thể thao trẻ em");
-      goalCategories.unshift("Đồ Dùng & Phụ Kiện Bé");
-    } else {
-      goalItems.unshift("thảm tập yoga", "vợt cầu lông", "bình giữ nhiệt");
-      goalCategories.unshift("Thể Thao & Sức Khỏe");
-    }
+
+  // 8. KẾT HỢP SỞ THÍCH ĐA CHIỀU (Interest Override & Fusion - ví dụ: người già thích gaming, mẹ thích chụp ảnh, bé gái thích thể thao)
+  if (userInterests.matchedKeys.length > 0) {
+    goalCategories = [...userInterests.interestCategoriesOriginal, ...goalCategories];
+    goalItems = [...userInterests.interestItems, ...goalItems];
   }
 
   // Ưu tiên món đồ người dùng nêu đích danh
@@ -3222,7 +3687,7 @@ function detectGiftGoals({
     ];
   }
 
-  goalItems = Array.from(new Set(goalItems)).slice(0, 8);
+  goalItems = Array.from(new Set(goalItems)).slice(0, 10);
   goalCategories = Array.from(new Set(goalCategories));
   goalSearchQueries = Array.from(new Set(goalSearchQueries)).slice(0, 4);
 
@@ -3245,6 +3710,11 @@ function detectGiftGoals({
     goalCategories,
     goalSearchQueries,
     forbiddenTerms,
+    matchedInterestKeys: userInterests.matchedKeys,
+    interestCategories: userInterests.interestCategories,
+    interestUnblockWords: userInterests.interestUnblockWords,
+    interestItems: userInterests.interestItems,
+    interestLabels: userInterests.interestLabels,
   };
 }
 
@@ -3317,8 +3787,22 @@ function evaluateProductForGoals(row, goals = null, cleanItems = [], searchQueri
   const kwLower = row._kwNorm || normalizeKeyword(row.search_keyword || classified.tags || "");
   const catLower = normalizeKeyword(effectiveCategory);
 
-  // Chặn Đèn decor / Gaming trừ khi phù hợp
-  const allowLampOrGaming = Boolean(goals?.allowLampOrGaming);
+  // Sở thích vượt định kiến lứa tuổi/giới tính (ví dụ: người già thích gaming, mẹ thích thể thao...)
+  const interestCatSet = new Set(goals?.interestCategories || []);
+  const interestUnblockSet = new Set(goals?.interestUnblockWords || []);
+  const hasUserInterest = interestCatSet.size > 0;
+  const isInterestCategory = interestCatSet.has(catLower);
+  const isUnblockedWord = (w) => {
+    const wn = normalizeKeyword(w);
+    if (interestUnblockSet.has(wn)) return true;
+    for (const u of interestUnblockSet) {
+      if (wn.includes(u) || u.includes(wn)) return true;
+    }
+    return false;
+  };
+
+  // Chặn Đèn decor / Gaming trừ khi phù hợp hoặc người dùng có sở thích gaming
+  const allowLampOrGaming = Boolean(goals?.allowLampOrGaming) || isInterestCategory;
   if (!allowLampOrGaming && !isHalloween) {
     if (
       effectiveCategory === "Đèn Decor & Gaming" ||
@@ -3333,8 +3817,13 @@ function evaluateProductForGoals(row, goals = null, cleanItems = [], searchQueri
     }
   }
 
-  // Chặn Đồ Chơi trẻ em cho người lớn (trừ khi người dùng chọn đích danh)
+  // Chặn Đồ Chơi trẻ em cho người lớn (trừ khi người dùng chọn đích danh, dịp Boy's Day/Phục sinh, hoặc sở thích gaming/DIY)
   const hasExplicit = Array.isArray(goals?.explicitItems) && goals.explicitItems.length > 0;
+  const allowAdultModels =
+    isInterestCategory ||
+    occasionCode === "boys_day" ||
+    (goals?.matchedInterestKeys || []).includes("gaming") ||
+    (goals?.matchedInterestKeys || []).includes("art_diy");
   if (
     !isKidsTarget &&
     !["teen_boy", "teen_girl", "younger_brother", "younger_sister"].includes(recipientCode) &&
@@ -3345,8 +3834,8 @@ function evaluateProductForGoals(row, goals = null, cleanItems = [], searchQueri
       effectiveCategory === "Đồ Chơi Bé Gái & Búp Bê" ||
       effectiveCategory === "Đồ Dùng & Phụ Kiện Bé" ||
       effectiveCategory === "Sách & Truyện Thiếu Nhi" ||
-      effectiveCategory === "Học Tập & Mỹ Thuật" ||
-      effectiveCategory === "Đồ Chơi & Mô Hình"
+      (effectiveCategory === "Học Tập & Mỹ Thuật" && !isInterestCategory && occasionCode !== "easter") ||
+      (effectiveCategory === "Đồ Chơi & Mô Hình" && !allowAdultModels)
     ) {
       return { suitable: false, valid: false, reason: "kids_item_for_adult" };
     }
@@ -3357,18 +3846,24 @@ function evaluateProductForGoals(row, goals = null, cleanItems = [], searchQueri
     ? goals.forbiddenTerms.map((t) => normalizeKeyword(t)).filter(Boolean)
     : [];
   for (const fTerm of forbiddenTerms) {
-    if (nameLower.includes(fTerm)) {
+    if (nameLower.includes(fTerm) && !isUnblockedWord(fTerm)) {
       return { suitable: false, valid: false, reason: `forbidden_term:${fTerm}` };
     }
   }
 
-  // Trụ cột 2: ĐÚNG NGƯỜI (Cách ly nghiêm ngặt theo đối tượng + độ tuổi + giới tính)
-  if (SEGMENT_ISOLATION[recipientCode] && !hasExplicit) {
+  // Trụ cột 2: ĐÚNG NGƯỜI (Cách ly theo đối tượng + độ tuổi + giới tính, CÓ TÔN TRỌNG SỞ THÍCH ĐẶC THÙ!)
+  const isHolidayThematicCat =
+    (occasionCode === "christmas" && catLower === "quà giáng sinh & lưu niệm") ||
+    (occasionCode === "easter" && catLower === "quà phục sinh & lễ hội") ||
+    (occasionCode === "halloween" && catLower === "quà halloween & hóa trang");
+
+  if (SEGMENT_ISOLATION[recipientCode] && !hasExplicit && !isHolidayThematicCat) {
     const rule = SEGMENT_ISOLATION[recipientCode];
-    if (rule.blockedCategories.has(catLower)) {
+    if (rule.blockedCategories.has(catLower) && !isInterestCategory) {
       return { suitable: false, valid: false, reason: `blocked_cat:${recipientCode}` };
     }
     for (const w of rule.blockedWords) {
+      if (isUnblockedWord(w)) continue;
       if (nameLower.includes(w)) {
         return { suitable: false, valid: false, reason: `blocked_word:${recipientCode}:${w}` };
       }
@@ -3380,7 +3875,10 @@ function evaluateProductForGoals(row, goals = null, cleanItems = [], searchQueri
     for (const w of ["nhẫn đôi", "hoa hồng sáp", "socola valentine", "tình nhân", "vợ yêu", "chồng yêu"]) {
       if (nameLower.includes(w)) return { suitable: false, valid: false, reason: `ex_blocked:${w}` };
     }
-  } else if (recipientCode === "female_partner" || recipientCode === "female_peer" || recipientCode === "older_sister") {
+  } else if (
+    (recipientCode === "female_partner" || recipientCode === "female_peer" || recipientCode === "older_sister") &&
+    !isHolidayThematicCat
+  ) {
     const blockedCats = new Set([
       "phụ kiện nam",
       "đồng hồ & phụ kiện nam",
@@ -3392,7 +3890,7 @@ function evaluateProductForGoals(row, goals = null, cleanItems = [], searchQueri
       "quà tân gia & gia dụng",
       "quà khai trương & phong thủy",
     ]);
-    if (blockedCats.has(catLower) && !hasExplicit) {
+    if (blockedCats.has(catLower) && !hasExplicit && !isInterestCategory) {
       return { suitable: false, valid: false, reason: "wrong_category_for_female" };
     }
     const blockedWords = [
@@ -3404,14 +3902,16 @@ function evaluateProductForGoals(row, goals = null, cleanItems = [], searchQueri
       ...(occasionCode === "christmas" ? [] : ["tặng mẹ"]),
     ];
     for (const w of blockedWords) {
+      if (isUnblockedWord(w)) continue;
       if (nameLower.includes(w)) return { suitable: false, valid: false, reason: `female_blocked:${w}` };
     }
   } else if (
-    recipientCode === "male_partner" ||
-    recipientCode === "male_peer" ||
-    recipientCode === "older_brother" ||
-    recipientCode === "younger_brother" ||
-    effectiveGender === "Nam"
+    (recipientCode === "male_partner" ||
+      recipientCode === "male_peer" ||
+      recipientCode === "older_brother" ||
+      recipientCode === "younger_brother" ||
+      effectiveGender === "Nam") &&
+    !isHolidayThematicCat
   ) {
     if (!isKidsTarget && recipientCode !== "father" && recipientCode !== "senior_male") {
       const blockedCats = new Set([
@@ -3427,7 +3927,7 @@ function evaluateProductForGoals(row, goals = null, cleanItems = [], searchQueri
         "hoa & quà lãng mạn",
         "đồ chơi bé gái & búp bê",
       ]);
-      if (blockedCats.has(catLower) && !hasExplicit) {
+      if (blockedCats.has(catLower) && !hasExplicit && !isInterestCategory) {
         return { suitable: false, valid: false, reason: "wrong_category_for_male" };
       }
       const blockedWords = [
@@ -3439,47 +3939,56 @@ function evaluateProductForGoals(row, goals = null, cleanItems = [], searchQueri
         "gấu bông", "hoa sáp", "chườm bụng", "bé gái",
       ];
       for (const w of blockedWords) {
+        if (isUnblockedWord(w)) continue;
         if (nameLower.includes(w)) return { suitable: false, valid: false, reason: `male_blocked:${w}` };
       }
     }
   }
 
-  if (recipientCode === "mother") {
+  if (recipientCode === "mother" && !isHolidayThematicCat) {
     const blockedCats = new Set([
       "gấu bông & quà cute", "gaming & công nghệ", "quà valentine & kỷ niệm",
       "phụ kiện nam", "đồng hồ & phụ kiện nam", "nước hoa nam", "chăm sóc nam giới",
       "thời trang nam", "công nghệ & âm thanh", "quà tốt nghiệp", "đồ chơi bé gái & búp bê",
     ]);
-    if (blockedCats.has(catLower) && !hasExplicit) {
+    if (blockedCats.has(catLower) && !hasExplicit && !isInterestCategory) {
       return { suitable: false, valid: false, reason: "wrong_category_for_mother" };
     }
     for (const w of ["bạn trai", "valentine", "nhẫn đôi", "gấu bông", "gaming", "cạo râu", "kẹp tóc", "chườm bụng kinh", "cho bé", "trẻ em"]) {
+      if (isUnblockedWord(w)) continue;
       if (nameLower.includes(w)) return { suitable: false, valid: false, reason: `mother_blocked:${w}` };
     }
-  } else if (recipientCode === "father" || recipientCode === "parents") {
+  } else if ((recipientCode === "father" || recipientCode === "parents") && !isHolidayThematicCat) {
     const blockedCats = new Set([
       "quà 20/10 & 8/3", "hoa & quà lãng mạn", "mỹ phẩm & làm đẹp",
       "trang sức & phụ kiện nữ", "nước hoa & làm đẹp", "thời trang nữ",
       "gấu bông & quà cute", "nến thơm & thư giãn", "quà valentine & kỷ niệm",
       "gaming & công nghệ", "quà tốt nghiệp", "chăm sóc sức khỏe",
     ]);
-    if (blockedCats.has(catLower) && !hasExplicit) {
+    if (blockedCats.has(catLower) && !hasExplicit && !isInterestCategory) {
       return { suitable: false, valid: false, reason: "wrong_category_for_father" };
     }
     for (const w of ["bạn gái", "son môi", "túi xách nữ", "kẹp tóc", "cho bé", "trẻ em", "búp bê"]) {
+      if (isUnblockedWord(w)) continue;
       if (nameLower.includes(w)) return { suitable: false, valid: false, reason: `father_blocked:${w}` };
     }
-  } else if (recipientCode === "teacher" || recipientCode === "female_teacher" || recipientCode === "boss") {
+  } else if ((recipientCode === "teacher" || recipientCode === "female_teacher" || recipientCode === "boss") && !isHolidayThematicCat) {
     const blockedCats = new Set([
       "gấu bông & quà cute", "quà valentine & kỷ niệm", "gaming & công nghệ",
       "chăm sóc nam giới", "chăm sóc sức khỏe", "đồ chơi bé gái & búp bê",
     ]);
-    if (blockedCats.has(catLower) && !hasExplicit) {
+    if (blockedCats.has(catLower) && !hasExplicit && !isInterestCategory) {
       return { suitable: false, valid: false, reason: "wrong_category_for_formal" };
     }
   }
 
-  // Trụ cột 3: ĐÚNG DỊP
+  // Trụ cột 3: ĐÚNG DỊP (Giáng sinh, Phục sinh, Halloween, Tốt nghiệp, 20/11, Valentine...)
+  if (occasionCode !== "easter") {
+    if (nameLower.includes("phục sinh") || nameLower.includes("easter")) {
+      return { suitable: false, valid: false, reason: "wrong_occasion_easter" };
+    }
+  }
+
   if (occasionCode !== "halloween") {
     if (
       effectiveCategory === "Quà Halloween & Hóa Trang" ||
@@ -3497,7 +4006,9 @@ function evaluateProductForGoals(row, goals = null, cleanItems = [], searchQueri
       nameLower.includes("hóa trang") ||
       nameLower.includes("mặt nạ") ||
       nameLower.includes("áo choàng") ||
-      nameLower.includes("kẹo");
+      nameLower.includes("trolli") ||
+      nameLower.includes("kẹo mắt") ||
+      nameLower.includes("kẹo halloween");
     if (!isThematic) return { suitable: false, valid: false, reason: "not_halloween_thematic" };
   }
 
@@ -3601,8 +4112,24 @@ function evaluateProductForGoals(row, goals = null, cleanItems = [], searchQueri
 
   if (isGoalCategory) {
     relevance += Math.max(26, 50 - catRank * 4);
-  } else if (goalCategories.length > 0 && !matchedExplicit && !matchedTargetItem) {
+  } else if (goalCategories.length > 0 && !matchedExplicit && !matchedTargetItem && !isInterestCategory && !isHolidayThematicCat) {
     return { suitable: false, valid: false, reason: "not_in_goal_categories" };
+  }
+
+  // Điểm thưởng ĐẶC BIỆT khi khớp Sở thích người dùng yêu cầu (vd: "người già thích gaming") hoặc Dịp lễ đặc thù
+  if (isInterestCategory) {
+    relevance += 55;
+  }
+  if (hasUserInterest && Array.isArray(goals?.interestItems)) {
+    for (const intItem of goals.interestItems) {
+      if (matchesItemKeyword(nameLower, intItem, true)) {
+        relevance += 28;
+        break;
+      }
+    }
+  }
+  if (isHolidayThematicCat) {
+    relevance += 48;
   }
 
   // Thưởng khớp dịp, đối tượng, độ tuổi
@@ -3834,12 +4361,30 @@ async function queryFastDiverseProducts({
   scoredExcluded.sort((a, b) => b.sortScore - a.sortScore);
 
   const hasExplicit = Array.isArray(goals?.explicitItems) && goals.explicitItems.length > 0;
-  const maxPerCategory = hasExplicit ? limit : 2;
+  const interestCatNormSet = new Set(goals?.interestCategories || []);
+  const isHolidayStrict = ["christmas", "easter", "halloween"].includes(goals?.occasionCode || "");
   const maxPerSubType = hasExplicit ? limit : 2;
+
+  const getMaxForCategory = (cat) => {
+    if (hasExplicit) return limit;
+    const cn = normalizeKeyword(cat);
+    // Nếu người dùng nêu rõ sở thích (vd: người già thích gaming) -> cho phép 4 món thuộc nhóm sở thích + 4 món bổ trợ theo độ tuổi!
+    if (interestCatNormSet.has(cn)) return Math.min(limit, 4);
+    // Nếu là dịp lễ đặc thù (Giáng sinh, Phục sinh, Halloween) -> cho phép tới 5 món chủ đề lễ hội + 3 món đa dạng theo đối tượng
+    if (
+      isHolidayStrict &&
+      (cn === "quà giáng sinh & lưu niệm" ||
+        cn === "quà phục sinh & lễ hội" ||
+        cn === "quà halloween & hóa trang")
+    ) {
+      return Math.min(limit, 5);
+    }
+    return 2;
+  };
 
   const pickDiverse = (poolList, targetCount, usedIds, usedSigs, catCounts, subCounts) => {
     const picked = [];
-    // Vòng 1: Round-robin theo từng category để đạt độ đa dạng tối đa (không bao giờ lặp toàn nước hoa/trang sức!)
+    // Vòng 1: Round-robin theo từng category (ưu tiên các category có sản phẩm khớp điểm cao nhất trước)
     const buckets = new Map();
     for (const item of poolList) {
       if (usedIds.has(item.product.id) || (item.titleSig && usedSigs.has(item.titleSig))) continue;
@@ -3847,12 +4392,44 @@ async function queryFastDiverseProducts({
       buckets.get(item.category).push(item);
     }
 
+    // Ưu tiên chọn trước tối đa 3-4 món nổi bật thuộc nhóm Sở thích hoặc Lễ hội chính (nếu có)
+    const priorityTake = (catPredicate, maxTake) => {
+      let taken = 0;
+      for (const [cat, bucket] of buckets.entries()) {
+        if (!catPredicate(normalizeKeyword(cat))) continue;
+        while (bucket.length > 0 && picked.length < targetCount && taken < maxTake && (catCounts.get(cat) || 0) < getMaxForCategory(cat)) {
+          const cand = bucket.shift();
+          if (usedIds.has(cand.product.id) || (cand.titleSig && usedSigs.has(cand.titleSig))) continue;
+          if ((subCounts.get(cand.subType) || 0) >= maxPerSubType) continue;
+          picked.push(cand.product);
+          usedIds.add(cand.product.id);
+          if (cand.titleSig) usedSigs.add(cand.titleSig);
+          catCounts.set(cat, (catCounts.get(cat) || 0) + 1);
+          subCounts.set(cand.subType, (subCounts.get(cand.subType) || 0) + 1);
+          taken++;
+        }
+      }
+    };
+
+    if (interestCatNormSet.size > 0) {
+      priorityTake((cn) => interestCatNormSet.has(cn), Math.min(4, Math.ceil(targetCount * 0.55)));
+    }
+    if (isHolidayStrict) {
+      priorityTake(
+        (cn) =>
+          cn === "quà giáng sinh & lưu niệm" ||
+          cn === "quà phục sinh & lễ hội" ||
+          cn === "quà halloween & hóa trang",
+        Math.min(5, Math.ceil(targetCount * 0.65))
+      );
+    }
+
     let madeProgress = true;
     while (picked.length < targetCount && madeProgress) {
       madeProgress = false;
       for (const [cat, bucket] of buckets.entries()) {
         if (picked.length >= targetCount) break;
-        if ((catCounts.get(cat) || 0) >= maxPerCategory) continue;
+        if ((catCounts.get(cat) || 0) >= getMaxForCategory(cat)) continue;
 
         while (bucket.length > 0) {
           const cand = bucket.shift();
@@ -4000,6 +4577,7 @@ function buildInstantAIOverview({ goals, age, budget, interests, items }) {
     goals.effectiveGender,
     goals.ageLabel || age,
     goals.occasionLabel,
+    ...(Array.isArray(goals.interestLabels) ? goals.interestLabels : []),
     budget || (goals.maxPrice ? `Dưới ${Math.round(goals.maxPrice / 1000)}k` : goals.minPrice ? `Trên ${Math.round(goals.minPrice / 1000)}k` : ""),
     ...(Array.isArray(interests) ? interests : []),
   ]
@@ -4013,6 +4591,9 @@ function buildInstantAIOverview({ goals, age, budget, interests, items }) {
 
   const parts = [];
   if (goals.recipientLabel) parts.push(`cho ${goals.recipientLabel.toLowerCase()}`);
+  if (Array.isArray(goals.interestLabels) && goals.interestLabels.length > 0) {
+    parts.push(`có sở thích ${goals.interestLabels.join(", ")}`);
+  }
   if (goals.occasionLabel) parts.push(`nhân dịp ${goals.occasionLabel}`);
   if (budget) {
     parts.push(`trong tầm giá ${budget}`);
