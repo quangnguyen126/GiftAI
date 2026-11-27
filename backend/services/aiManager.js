@@ -8,7 +8,8 @@ const OpenAI = require("openai");
 // AI RESPONSE CACHE (Bộ nhớ đệm trong RAM tránh gọi trùng)
 // =====================================================
 const promptCache = new Map();
-const CACHE_TTL_MS = 30 * 60 * 1000; // 30 phút
+const CACHE_TTL_MS = 15 * 60 * 1000; // 15 phút
+const DEFAULT_AI_TIMEOUT_MS = Number(process.env.AI_TIMEOUT_MS) || 8000;
 
 function getCachedResponse(prompt) {
   const hash = String(prompt).trim();
@@ -26,11 +27,20 @@ function setCachedResponse(prompt, text) {
     timestamp: Date.now(),
   });
 
-  // Dọn dẹp cache nếu quá 500 mục
   if (promptCache.size > 500) {
     const firstKey = promptCache.keys().next().value;
     promptCache.delete(firstKey);
   }
+}
+
+function withTimeout(promise, ms, label = "AI request") {
+  let timer;
+  const timeoutPromise = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`${label} timed out after ${ms}ms`));
+    }, ms);
+  });
+  return Promise.race([promise, timeoutPromise]).finally(() => clearTimeout(timer));
 }
 
 // =====================================================
@@ -48,32 +58,36 @@ const geminiKeys = parseGeminiKeys();
 let currentGeminiKeyIndex = 0;
 const geminiClients = geminiKeys.map((key) => new GoogleGenAI({ apiKey: key }));
 
-const GEMINI_MODELS = [
-  process.env.GEMINI_MODEL || "gemini-3.8-flash",
-  "gemini-3.7-flash",
-  "gemini-3.5-flash",
-  "gemini-flash-latest",
-];
+const GEMINI_MODELS = Array.from(
+  new Set([
+    process.env.GEMINI_MODEL || "gemini-3.8-flash",
+    "gemini-2.5-flash",
+    "gemini-flash-latest",
+  ])
+);
 
-async function callGemini(prompt) {
+async function callGemini(prompt, options = {}) {
   if (geminiClients.length === 0) {
     throw new Error("No Gemini API keys configured");
   }
 
+  const timeoutMs = options.timeoutMs || DEFAULT_AI_TIMEOUT_MS;
   let lastErr = null;
 
-  // Thử lần lượt các API key hiện có
   for (let keyAttempt = 0; keyAttempt < geminiClients.length; keyAttempt++) {
     const keyIdx = (currentGeminiKeyIndex + keyAttempt) % geminiClients.length;
     const client = geminiClients[keyIdx];
 
-    // Thử các model của Gemini
     for (const model of GEMINI_MODELS) {
       try {
-        const response = await client.models.generateContent({
-          model,
-          contents: prompt,
-        });
+        const response = await withTimeout(
+          client.models.generateContent({
+            model,
+            contents: prompt,
+          }),
+          timeoutMs,
+          `Gemini(${model})`
+        );
 
         if (!response) continue;
 
@@ -83,12 +97,17 @@ async function callGemini(prompt) {
         } else if (typeof response.text === "string") {
           text = response.text;
         } else if (response.candidates?.[0]?.content?.parts) {
-          text = response.candidates[0].content.parts.map((p) => p.text || "").join("");
+          text = response.candidates[0].content.parts
+            .map((p) => p.text || "")
+            .join("");
         }
 
         if (text && text.trim()) {
-          currentGeminiKeyIndex = keyIdx; // Giữ lại key đang hoạt động tốt
-          return { text: text.trim(), provider: `Gemini (${model}, Key #${keyIdx + 1})` };
+          currentGeminiKeyIndex = keyIdx;
+          return {
+            text: text.trim(),
+            provider: `Gemini (${model}, Key #${keyIdx + 1})`,
+          };
         }
       } catch (err) {
         lastErr = err;
@@ -105,7 +124,7 @@ async function callGemini(prompt) {
           console.warn(
             `[AI Manager] Gemini Key #${keyIdx + 1} (${model}) bị limit/hết quota. Đang chuyển...`
           );
-          break; // Đổi key tiếp theo
+          break;
         }
       }
     }
@@ -122,35 +141,52 @@ if (process.env.GROQ_API_KEY) {
   groqClient = new OpenAI({
     apiKey: process.env.GROQ_API_KEY,
     baseURL: "https://api.groq.com/openai/v1",
+    timeout: DEFAULT_AI_TIMEOUT_MS,
+    maxRetries: 0,
   });
-  console.log("-> Groq AI Provider: Đã kích hoạt (Llama-3.3-70b / Llama-3.1-8b)");
+  console.log("-> Groq AI Provider: Đã kích hoạt (Fast Inference)");
 }
 
-async function callGroq(prompt) {
+async function callGroq(prompt, options = {}) {
   if (!groqClient) throw new Error("Groq not configured");
 
-  const groqModels = [
-    process.env.GROQ_MODEL || "qwen/qwen3.8-27b",
-    "openai/gpt-oss-120b",
-    "openai/gpt-oss-20b",
-  ];
+  const timeoutMs = options.timeoutMs || DEFAULT_AI_TIMEOUT_MS;
+  const temperature =
+    typeof options.temperature === "number" ? options.temperature : 0.7;
+
+  const groqModels = Array.from(
+    new Set([
+      process.env.GROQ_MODEL || "qwen/qwen3.8-27b",
+      "llama-3.3-70b-versatile",
+      "llama-3.1-8b-instant",
+    ])
+  );
 
   let lastErr = null;
   for (const model of groqModels) {
     try {
-      const res = await groqClient.chat.completions.create({
-        model,
-        messages: [{ role: "user", content: prompt }],
-        temperature: 0.7,
-      });
+      const res = await withTimeout(
+        groqClient.chat.completions.create({
+          model,
+          messages: [{ role: "user", content: prompt }],
+          temperature,
+          ...(options.maxTokens ? { max_tokens: options.maxTokens } : {}),
+        }),
+        timeoutMs,
+        `Groq(${model})`
+      );
 
-      const text = res.choices?.[0]?.message?.content;
-      if (text && text.trim()) {
-        return { text: text.trim(), provider: `Groq (${model})` };
+      let text = res.choices?.[0]?.message?.content || "";
+      // Loại bỏ thẻ <think>...</think> nếu model reasoning trả về
+      text = text.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+      if (text) {
+        return { text, provider: `Groq (${model})` };
       }
     } catch (err) {
       lastErr = err;
-      console.warn(`[Groq] Model ${model} failed (${err.message}). Trying next Groq model...`);
+      console.warn(
+        `[Groq] Model ${model} failed (${err.message}). Trying next Groq model...`
+      );
     }
   }
 
@@ -165,23 +201,35 @@ if (process.env.OPENROUTER_API_KEY) {
   openRouterClient = new OpenAI({
     apiKey: process.env.OPENROUTER_API_KEY,
     baseURL: "https://openrouter.ai/api/v1",
+    timeout: DEFAULT_AI_TIMEOUT_MS,
+    maxRetries: 0,
   });
   console.log("-> OpenRouter AI Provider: Đã kích hoạt");
 }
 
-async function callOpenRouter(prompt) {
+async function callOpenRouter(prompt, options = {}) {
   if (!openRouterClient) throw new Error("OpenRouter not configured");
 
-  const model = process.env.OPENROUTER_MODEL || "meta-llama/llama-3.3-70b-instruct:free";
-  const res = await openRouterClient.chat.completions.create({
-    model,
-    messages: [{ role: "user", content: prompt }],
-  });
+  const timeoutMs = options.timeoutMs || DEFAULT_AI_TIMEOUT_MS;
+  const model =
+    process.env.OPENROUTER_MODEL || "meta-llama/llama-3.3-70b-instruct:free";
+  const res = await withTimeout(
+    openRouterClient.chat.completions.create({
+      model,
+      messages: [{ role: "user", content: prompt }],
+      temperature:
+        typeof options.temperature === "number" ? options.temperature : 0.7,
+    }),
+    timeoutMs,
+    `OpenRouter(${model})`
+  );
 
-  const text = res.choices?.[0]?.message?.content;
+  const text = (res.choices?.[0]?.message?.content || "")
+    .replace(/<think>[\s\S]*?<\/think>/gi, "")
+    .trim();
   if (!text) throw new Error("OpenRouter returned empty text");
 
-  return { text: text.trim(), provider: `OpenRouter (${model})` };
+  return { text, provider: `OpenRouter (${model})` };
 }
 
 // =====================================================
@@ -191,19 +239,27 @@ let openaiClient = null;
 if (process.env.OPENAI_API_KEY) {
   openaiClient = new OpenAI({
     apiKey: process.env.OPENAI_API_KEY,
+    timeout: DEFAULT_AI_TIMEOUT_MS,
+    maxRetries: 0,
   });
   console.log("-> OpenAI Provider: Đã kích hoạt (GPT-4o-mini)");
 }
 
-async function callOpenAI(prompt) {
+async function callOpenAI(prompt, options = {}) {
   if (!openaiClient) throw new Error("OpenAI not configured");
 
+  const timeoutMs = options.timeoutMs || DEFAULT_AI_TIMEOUT_MS;
   const model = process.env.OPENAI_MODEL || "gpt-4o-mini";
-  const res = await openaiClient.chat.completions.create({
-    model,
-    messages: [{ role: "user", content: prompt }],
-    temperature: 0.7,
-  });
+  const res = await withTimeout(
+    openaiClient.chat.completions.create({
+      model,
+      messages: [{ role: "user", content: prompt }],
+      temperature:
+        typeof options.temperature === "number" ? options.temperature : 0.7,
+    }),
+    timeoutMs,
+    `OpenAI(${model})`
+  );
 
   const text = res.choices?.[0]?.message?.content;
   if (!text) throw new Error("OpenAI returned empty text");
@@ -219,19 +275,27 @@ if (process.env.DEEPSEEK_API_KEY) {
   deepseekClient = new OpenAI({
     apiKey: process.env.DEEPSEEK_API_KEY,
     baseURL: "https://api.deepseek.com",
+    timeout: DEFAULT_AI_TIMEOUT_MS,
+    maxRetries: 0,
   });
   console.log("-> DeepSeek AI Provider: Đã kích hoạt");
 }
 
-async function callDeepSeek(prompt) {
+async function callDeepSeek(prompt, options = {}) {
   if (!deepseekClient) throw new Error("DeepSeek not configured");
 
+  const timeoutMs = options.timeoutMs || DEFAULT_AI_TIMEOUT_MS;
   const model = process.env.DEEPSEEK_MODEL || "deepseek-chat";
-  const res = await deepseekClient.chat.completions.create({
-    model,
-    messages: [{ role: "user", content: prompt }],
-    temperature: 0.7,
-  });
+  const res = await withTimeout(
+    deepseekClient.chat.completions.create({
+      model,
+      messages: [{ role: "user", content: prompt }],
+      temperature:
+        typeof options.temperature === "number" ? options.temperature : 0.7,
+    }),
+    timeoutMs,
+    `DeepSeek(${model})`
+  );
 
   const text = res.choices?.[0]?.message?.content;
   if (!text) throw new Error("DeepSeek returned empty text");
@@ -242,53 +306,64 @@ async function callDeepSeek(prompt) {
 // =====================================================
 // CHUỖI GỌI AI THÔNG MINH (MULTI-PROVIDER FALLBACK CHAIN)
 // =====================================================
-async function askAI(prompt) {
-  // 1. Kiểm tra cache trước
-  const cached = getCachedResponse(prompt);
-  if (cached) {
-    return cached;
+async function askAI(prompt, options = {}) {
+  const bypassCache = Boolean(options?.bypassCache);
+
+  if (!bypassCache) {
+    const cached = getCachedResponse(prompt);
+    if (cached) {
+      return cached;
+    }
   }
 
-  // Danh sách các provider theo thứ tự ưu tiên
   const providers = [];
 
-  // Ưu tiên Groq (siêu nhanh, phản hồi tức thì và không bị hạn chế)
+  // Ưu tiên Groq (siêu nhanh ~300-800ms)
   if (groqClient) {
-    providers.push({ name: "Groq", fn: () => callGroq(prompt) });
+    providers.push({ name: "Groq", fn: () => callGroq(prompt, options) });
   }
 
-  // Dự phòng Gemini nếu có key
+  // Dự phòng Gemini
   if (geminiClients.length > 0) {
-    providers.push({ name: "Gemini", fn: () => callGemini(prompt) });
+    providers.push({ name: "Gemini", fn: () => callGemini(prompt, options) });
   }
 
   // Dự phòng OpenRouter
   if (openRouterClient) {
-    providers.push({ name: "OpenRouter", fn: () => callOpenRouter(prompt) });
+    providers.push({
+      name: "OpenRouter",
+      fn: () => callOpenRouter(prompt, options),
+    });
   }
 
   // Dự phòng DeepSeek
   if (deepseekClient) {
-    providers.push({ name: "DeepSeek", fn: () => callDeepSeek(prompt) });
+    providers.push({
+      name: "DeepSeek",
+      fn: () => callDeepSeek(prompt, options),
+    });
   }
 
   // Dự phòng OpenAI
   if (openaiClient) {
-    providers.push({ name: "OpenAI", fn: () => callOpenAI(prompt) });
+    providers.push({ name: "OpenAI", fn: () => callOpenAI(prompt, options) });
   }
 
   if (providers.length === 0) {
-    throw new Error("Chưa cấu hình bất kỳ AI Provider nào (Gemini, Groq, OpenRouter, OpenAI, DeepSeek).");
+    throw new Error(
+      "Chưa cấu hình bất kỳ AI Provider nào (Gemini, Groq, OpenRouter, OpenAI, DeepSeek)."
+    );
   }
 
   let lastError = null;
 
-  // Chạy lần lượt qua từng provider nếu bị lỗi hoặc rate limit
   for (const provider of providers) {
     try {
       const result = await provider.fn();
       console.log(`[AI Response] Thành công từ: ${result.provider}`);
-      setCachedResponse(prompt, result.text);
+      if (!bypassCache) {
+        setCachedResponse(prompt, result.text);
+      }
       return result.text;
     } catch (err) {
       lastError = err;

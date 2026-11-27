@@ -15,6 +15,8 @@ interface RecommendResponse {
   success: boolean;
   message?: string;
   historyId?: number;
+  totalMatched?: number;
+  elapsedMs?: number;
 
   ai?: {
     summary: string;
@@ -51,6 +53,8 @@ function App() {
   const [aiSummary, setAiSummary] = useState("");
   const [aiItems, setAiItems] = useState<string[]>([]);
   const [aiKeywords, setAiKeywords] = useState<string[]>([]);
+  const [totalMatched, setTotalMatched] = useState(0);
+  const [shuffling, setShuffling] = useState(false);
 
   // State cho Greeting Card Modal
   const [cardModalOpen, setCardModalOpen] = useState(false);
@@ -245,11 +249,41 @@ function App() {
     setCardModalOpen(true);
   };
 
-  // Dùng để tránh request refresh cũ ghi đè kết quả tìm kiếm mới
+  // Dùng để tránh request refresh cũ ghi đè kết quả tìm kiếm mới & hủy request cũ tiết kiệm băng thông
   const requestIdRef = useRef(0);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const shownIdsByQueryRef = useRef<Map<string, string[]>>(new Map());
+  const lastRequestPayloadRef = useRef<{
+    description: string;
+    relationship: string;
+    gender: string;
+    age: string;
+    occasion: string;
+    budget: string;
+    interests: string[];
+  } | null>(null);
+
+  const buildQuerySignature = (payload: {
+    description: string;
+    relationship: string;
+    gender: string;
+    age: string;
+    occasion: string;
+    budget: string;
+    interests: string[];
+  }) =>
+    [
+      payload.description.trim().toLowerCase(),
+      payload.relationship,
+      payload.gender,
+      payload.age,
+      payload.occasion,
+      payload.budget,
+      [...payload.interests].sort().join(","),
+    ].join("|");
 
   // =====================================================
-  // AI RECOMMENDATION
+  // AI RECOMMENDATION (TỨC THÌ < 50ms + AI TINH CHỈNH ~1s + CHỐNG TRÙNG LẶP)
   // =====================================================
 
   const recommendGifts = async (
@@ -266,17 +300,28 @@ function App() {
     if (
       !value &&
       !customRelationship &&
+      !customGender &&
+      !customAge &&
       !customOccasion &&
+      !customBudget &&
       customInterests.length === 0
     ) {
       return;
     }
+
+    // Hủy các request đang chạy của lần tìm trước để web/app phản hồi tức thì
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
 
     // Tạo ID cho lần tìm kiếm hiện tại
     const currentRequestId = ++requestIdRef.current;
 
     setLoading(true);
     setRefreshing(false);
+    setShuffling(false);
     setError("");
     setSearched(true);
 
@@ -284,6 +329,7 @@ function App() {
     setAiSummary("");
     setAiItems([]);
     setAiKeywords([]);
+    setTotalMatched(0);
 
     const requestBody = {
       description: value,
@@ -295,9 +341,14 @@ function App() {
       interests: customInterests,
     };
 
+    lastRequestPayloadRef.current = requestBody;
+    const querySig = buildQuerySignature(requestBody);
+    const prevShownIds = shownIdsByQueryRef.current.get(querySig) || [];
+    const variationSeed = Date.now();
+
     try {
       // =================================================
-      // BƯỚC 1: CACHE (GỢI Ý TỨC THÌ TỪ CSDL)
+      // BƯỚC 1: CACHE RAM (GỢI Ý TỨC THÌ < 50ms)
       // =================================================
 
       const requestHeaders: Record<string, string> = {
@@ -310,9 +361,12 @@ function App() {
       const cacheResponse = await fetch(`${API_URL}/api/recommend`, {
         method: "POST",
         headers: requestHeaders,
+        signal: controller.signal,
         body: JSON.stringify({
           ...requestBody,
           mode: "cache",
+          excludeIds: prevShownIds,
+          variationSeed,
         }),
       });
 
@@ -325,7 +379,6 @@ function App() {
           products: [],
         }));
 
-      // Nếu đây không còn là request mới nhất thì dừng
       if (currentRequestId !== requestIdRef.current) {
         return;
       }
@@ -347,12 +400,13 @@ function App() {
       }
 
       // =================================================
-      // HIỂN THỊ CACHE NGAY
+      // HIỂN THỊ KẾT QUẢ TỨC THÌ NGAY LẬP TỨC
       // =================================================
 
       setAiSummary(cacheData.ai?.summary || "");
       setAiItems(cacheData.ai?.items || []);
       setAiKeywords(cacheData.ai?.keywords || []);
+      setTotalMatched(cacheData.totalMatched || cacheData.total || 0);
 
       const cachedProducts = Array.isArray(cacheData.products)
         ? cacheData.products
@@ -360,11 +414,23 @@ function App() {
 
       setProducts(cachedProducts);
 
-      // Cache đã lấy xong - đẩy ngay lên giao diện
+      // Ghi nhớ IDs vừa hiển thị để lần tìm sau hoặc bấm "Gợi ý khác" không lặp lại
+      if (cachedProducts.length > 0) {
+        const mergedShown = Array.from(
+          new Set([...prevShownIds, ...cachedProducts.map((p) => String(p.id))])
+        );
+        // Nếu đã xem quá nhiều (gần hết pool), giữ lại 8 món gần nhất để xoay vòng tự nhiên
+        const cappedShown =
+          cacheData.totalMatched && mergedShown.length >= cacheData.totalMatched - 4
+            ? cachedProducts.map((p) => String(p.id))
+            : mergedShown.slice(-48);
+        shownIdsByQueryRef.current.set(querySig, cappedShown);
+      }
+
       setLoading(false);
 
       // =================================================
-      // BƯỚC 2: REFRESH (LUỒNG LAZADA CÀO & XẾP HẠNG LẠI)
+      // BƯỚC 2: REFRESH (1 LẦN GỌI AI DUY NHẤT ĐỂ TINH CHỈNH & VIẾT LÝ DO)
       // =================================================
 
       setRefreshing(true);
@@ -373,12 +439,15 @@ function App() {
         const refreshResponse = await fetch(`${API_URL}/api/recommend`, {
           method: "POST",
           headers: requestHeaders,
+          signal: controller.signal,
           body: JSON.stringify({
             ...requestBody,
             mode: "refresh",
             ai: cacheData.ai || undefined,
             searchQueries: cacheData.ai?.searchQueries || undefined,
             historyId: cacheData.historyId || lastHistoryId || undefined,
+            excludeIds: prevShownIds,
+            variationSeed,
           }),
         });
 
@@ -391,48 +460,38 @@ function App() {
             products: [],
           }));
 
-        // Request cũ không được phép cập nhật giao diện
         if (currentRequestId !== requestIdRef.current) {
           return;
         }
 
-        if (!refreshResponse.ok) {
-          throw new Error(refreshData.message || "Không thể làm mới sản phẩm.");
+        if (!refreshResponse.ok || !refreshData.success) {
+          throw new Error(refreshData.message || "Không thể tinh chỉnh gợi ý.");
         }
-
-        if (!refreshData.success) {
-          throw new Error(refreshData.message || "Không thể làm mới sản phẩm.");
-        }
-
-        // =================================================
-        // CẬP NHẬT AI
-        // =================================================
 
         setAiSummary(refreshData.ai?.summary || cacheData.ai?.summary || "");
-
         setAiItems(refreshData.ai?.items || cacheData.ai?.items || []);
-
         setAiKeywords(refreshData.ai?.keywords || cacheData.ai?.keywords || []);
-
-        // =================================================
-        // CẬP NHẬT PRODUCTS (ĐÃ XẾP HẠNG LẠI TỪ LAZADA)
-        // =================================================
+        if (refreshData.totalMatched) {
+          setTotalMatched(refreshData.totalMatched);
+        }
 
         if (
           Array.isArray(refreshData.products) &&
           refreshData.products.length > 0
         ) {
           setProducts(refreshData.products);
+          const curShown = shownIdsByQueryRef.current.get(querySig) || [];
+          const nextShown = Array.from(
+            new Set([...curShown, ...refreshData.products.map((p) => String(p.id))])
+          ).slice(-48);
+          shownIdsByQueryRef.current.set(querySig, nextShown);
         }
       } catch (refreshError) {
-        console.error("Refresh Recommendation Error:", refreshError);
-
-        // QUAN TRỌNG:
-        // Không xóa products cache nếu refresh lỗi.
-        // Người dùng vẫn nhìn thấy kết quả cũ.
-
+        if ((refreshError as Error)?.name === "AbortError") {
+          return;
+        }
         if (currentRequestId === requestIdRef.current) {
-          console.warn("Refresh thất bại, giữ nguyên sản phẩm cache.");
+          console.warn("Refresh thất bại, giữ nguyên sản phẩm cache.", refreshError);
         }
       } finally {
         if (currentRequestId === requestIdRef.current) {
@@ -440,6 +499,9 @@ function App() {
         }
       }
     } catch (err) {
+      if ((err as Error)?.name === "AbortError") {
+        return;
+      }
       console.error("Recommendation Error:", err);
 
       if (currentRequestId !== requestIdRef.current) {
@@ -459,6 +521,72 @@ function App() {
       setLoading(false);
       setRefreshing(false);
     }
+  };
+
+  // =====================================================
+  // ĐỔI BỘ GỢI Ý KHÁC TỨC THÌ (< 50ms, KHÔNG LẶP LẠI MÓN CŨ)
+  // =====================================================
+
+  const handleShuffleGifts = async () => {
+    const payload = lastRequestPayloadRef.current;
+    if (!payload || shuffling || loading) return;
+
+    const querySig = buildQuerySignature(payload);
+    const alreadyShown = Array.from(
+      new Set([
+        ...(shownIdsByQueryRef.current.get(querySig) || []),
+        ...products.map((p) => String(p.id)),
+      ])
+    );
+
+    setShuffling(true);
+    try {
+      const requestHeaders: Record<string, string> = {
+        "Content-Type": "application/json",
+      };
+      if (token) {
+        requestHeaders["Authorization"] = `Bearer ${token}`;
+      }
+
+      const res = await fetch(`${API_URL}/api/recommend`, {
+        method: "POST",
+        headers: requestHeaders,
+        body: JSON.stringify({
+          ...payload,
+          mode: "shuffle",
+          excludeIds: alreadyShown,
+          variationSeed: Date.now(),
+        }),
+      });
+
+      const data: RecommendResponse = await res.json();
+      if (data.success && Array.isArray(data.products) && data.products.length > 0) {
+        setProducts(data.products);
+        if (data.totalMatched) setTotalMatched(data.totalMatched);
+
+        const nextShown = Array.from(
+          new Set([...alreadyShown, ...data.products.map((p) => String(p.id))])
+        );
+        const resetIfFull =
+          data.totalMatched && nextShown.length >= data.totalMatched - 4
+            ? data.products.map((p) => String(p.id))
+            : nextShown.slice(-64);
+        shownIdsByQueryRef.current.set(querySig, resetIfFull);
+      }
+    } catch (err) {
+      console.error("Shuffle gifts error:", err);
+    } finally {
+      setShuffling(false);
+    }
+  };
+
+  const handleResetFilters = () => {
+    setRelationship("");
+    setGender("");
+    setAge("");
+    setOccasion("");
+    setBudget("");
+    setInterests([]);
   };
 
   // =====================================================
@@ -844,16 +972,30 @@ function App() {
 
               <button
                 className="quick-chip"
-                onClick={() => quickSearch("quà cho bạn gái nhân dịp 20/10")}
+                onClick={() => quickSearch("quà sinh nhật cho con gái nhỏ tuổi")}
               >
-                💐 Bạn gái 20/10
+                🎀 Bé gái sinh nhật
               </button>
 
               <button
                 className="quick-chip"
-                onClick={() => quickSearch("quà sinh nhật cho người yêu")}
+                onClick={() => quickSearch("quà sinh nhật cho con trai nhỏ tuổi dưới 300k")}
               >
-                💕 Người yêu
+                🚀 Bé trai dưới 300K
+              </button>
+
+              <button
+                className="quick-chip"
+                onClick={() => quickSearch("quà tặng người lớn tuổi ý nghĩa")}
+              >
+                👴 Người lớn tuổi
+              </button>
+
+              <button
+                className="quick-chip"
+                onClick={() => quickSearch("quà cho bạn gái nhân dịp 20/10")}
+              >
+                💐 Bạn gái 20/10
               </button>
 
               <button
@@ -875,13 +1017,6 @@ function App() {
                 onClick={() => quickSearch("quà tặng người yêu dưới 500k")}
               >
                 💰 Dưới 500K
-              </button>
-
-              <button
-                className="quick-chip"
-                onClick={() => quickSearch("quà halloween độc lạ")}
-              >
-                🎃 Halloween
               </button>
             </div>
 
@@ -952,7 +1087,13 @@ function App() {
 
                       <option>Thầy / Cô giáo</option>
 
+                      <option>Con gái</option>
+
+                      <option>Con trai</option>
+
                       <option>Con cái / Trẻ em</option>
+
+                      <option>Ông / Bà</option>
                     </select>
                   </div>
 
@@ -986,15 +1127,19 @@ function App() {
                     >
                       <option value="">Chọn độ tuổi</option>
 
-                      <option>Dưới 18</option>
+                      <option>Dưới 6 tuổi (Mầm non)</option>
 
-                      <option>18 - 25</option>
+                      <option>6 - 11 tuổi (Tiểu học)</option>
 
-                      <option>26 - 35</option>
+                      <option>12 - 17 tuổi (Học sinh / Teen)</option>
 
-                      <option>36 - 50</option>
+                      <option>18 - 25 tuổi</option>
 
-                      <option>Trên 50</option>
+                      <option>26 - 35 tuổi</option>
+
+                      <option>36 - 50 tuổi (Trung niên)</option>
+
+                      <option>Trên 50 tuổi (Người lớn tuổi)</option>
                     </select>
                   </div>
 
@@ -1098,15 +1243,28 @@ function App() {
                   </div>
                 </div>
 
-                {/* APPLY */}
+                {/* APPLY & RESET */}
 
-                <button
-                  className="apply-filter"
-                  onClick={handleApplyFilter}
-                  disabled={loading}
-                >
-                  🔍 Tìm kiếm
-                </button>
+                <div style={{ display: "flex", gap: "10px", justifyContent: "center", flexWrap: "wrap" }}>
+                  <button
+                    className="apply-filter"
+                    onClick={handleApplyFilter}
+                    disabled={loading}
+                  >
+                    🔍 Tìm kiếm
+                  </button>
+
+                  {(relationship || gender || age || occasion || budget || interests.length > 0) && (
+                    <button
+                      type="button"
+                      className="quick-chip"
+                      onClick={handleResetFilters}
+                      style={{ padding: "10px 18px", fontSize: "14px" }}
+                    >
+                      ✕ Xóa bộ lọc
+                    </button>
+                  )}
+                </div>
               </div>
             )}
           </div>
@@ -1125,13 +1283,43 @@ function App() {
 
               <p>
                 {loading
-                  ? "AI đang phân tích nhu cầu và tìm gợi ý ngay từ cơ sở dữ liệu..."
+                  ? "Đang lọc quà tặng chuẩn đối tượng trong tích tắc..."
                   : refreshing
-                    ? `Đang hiển thị gợi ý từ CSDL & cào sản phẩm mới từ Lazada để xếp hạng lại cho "${search}"...`
+                    ? `Đã hiển thị gợi ý tức thì — AI đang tinh chỉnh lý do cho "${search}"...`
                     : products.length > 0
-                      ? `${products.length} sản phẩm phù hợp nhất cho "${search}"`
+                      ? `${products.length} gợi ý nổi bật${totalMatched > products.length ? ` (trong ${totalMatched} món phù hợp)` : ""} cho "${search}"`
                       : "Không tìm thấy sản phẩm phù hợp."}
               </p>
+
+              {!loading && products.length > 0 && (
+                <div style={{ marginTop: "14px", display: "flex", justifyContent: "center", gap: "10px", flexWrap: "wrap" }}>
+                  <button
+                    type="button"
+                    onClick={handleShuffleGifts}
+                    disabled={shuffling}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "8px",
+                      padding: "10px 20px",
+                      borderRadius: "999px",
+                      border: "1.5px solid #ff4f70",
+                      background: shuffling ? "#fff0f3" : "#ffffff",
+                      color: "#e03150",
+                      fontWeight: 600,
+                      fontSize: "14px",
+                      cursor: shuffling ? "wait" : "pointer",
+                      boxShadow: "0 4px 12px rgba(255, 79, 112, 0.14)",
+                      transition: "all 0.2s ease",
+                    }}
+                  >
+                    <span>{shuffling ? "⏳" : "🔄"}</span>
+                    <span>
+                      {shuffling ? "Đang đổi bộ gợi ý mới..." : "Đổi bộ gợi ý khác (Tức thì)"}
+                    </span>
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* ================= AI SUMMARY ================= */}
@@ -1275,9 +1463,8 @@ function App() {
                   }}
                 ></div>
                 <span>
-                  ⚡ Đã có gợi ý tức thì từ kho dữ liệu! Luồng Lazada đang cào
-                  thêm sản phẩm mới và AI sẽ xếp hạng lại phù hợp nhất với
-                  bạn...
+                  ⚡ Đã có gợi ý tức thì! AI đang tinh chỉnh điểm số và viết lý
+                  do gợi ý riêng cho yêu cầu của bạn...
                 </span>
               </div>
             )}

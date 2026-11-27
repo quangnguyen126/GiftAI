@@ -21,6 +21,7 @@ const adminRouter = require("./routes/admin");
 const memoryBoxRouter = require("./routes/memoryBox");
 const { setupTables } = require("./db/setup");
 const { askAI } = require("./services/aiManager");
+const giftEngine = require("./services/giftEngine");
 
 app.use(cors());
 app.use(express.json());
@@ -1960,7 +1961,11 @@ async function saveProductsToCache(keyword, products) {
       }
 
       // Kiểm định sản phẩm cào về: nếu là hàng tạp hóa / phụ kiện rác / giá lỗi thì KHÔNG lưu vào CSDL
-      const classified = classifyGiftProductByTitle(product.name, product.price);
+      const classified = giftEngine.classifyGiftProductByTitle(
+        product.name,
+        product.price,
+        product.category
+      );
       if (!classified.valid) {
         continue;
       }
@@ -2035,6 +2040,7 @@ async function saveProductsToCache(keyword, products) {
     }
 
     await connection.commit();
+    giftEngine.upsertCatalogMemory(products);
 
     console.log(
       `Saved ${savedCount}/${products.length} verified gift products to MySQL cache for "${normalized}".`,
@@ -5097,17 +5103,17 @@ app.get("/api/products/search", async (req, res) => {
       });
     }
 
-    // KHÔNG CÓ CACHE -> LAZADA
-    const products = await searchMarketplaceProducts(q);
+    // KHÔNG CÓ CACHE -> DÙNG TIKI DIRECT API SIÊU NHANH (< 1s, KHÔNG CHẶN CHROME)
+    const products = await giftEngine.fetchTikiProductsFast(q, 12, 3500);
 
     if (products.length > 0) {
-      await saveProductsToCache(q, products);
+      saveProductsToCache(q, products).catch(() => {});
     }
 
     return res.json({
       success: true,
 
-      source: "lazada",
+      source: "tiki",
 
       cacheHit: false,
 
@@ -5287,24 +5293,28 @@ async function saveSearchRecord({
       historyId = histResult.insertId;
     }
 
-    // Ghi nhận thống kê gợi ý quà
+    // Ghi nhận thống kê gợi ý quà (1 câu lệnh batch INSERT thay vì lặp nhiều round-trip)
     if (products && products.length > 0) {
-      for (const p of products) {
-        if (!p || !p.name) continue;
-        await pool.query(
-          `INSERT INTO product_recommendation_stats 
-           (search_history_id, product_name, product_price, product_image, product_url, platform, score)
-           VALUES (?, ?, ?, ?, ?, ?, ?)`,
-          [
-            historyId,
-            p.name,
-            p.price || null,
-            p.image || null,
-            p.url || null,
-            p.platform || p.source || "lazada",
-            p.score || 0,
-          ]
-        ).catch(() => {});
+      const validStats = products
+        .filter((p) => p && p.name)
+        .map((p) => [
+          historyId,
+          String(p.name).slice(0, 500),
+          p.price || null,
+          p.image || null,
+          p.url || null,
+          p.platform || p.source || "tiki",
+          p.score || 0,
+        ]);
+      if (validStats.length > 0) {
+        await pool
+          .query(
+            `INSERT INTO product_recommendation_stats 
+             (search_history_id, product_name, product_price, product_image, product_url, platform, score)
+             VALUES ?`,
+            [validStats]
+          )
+          .catch(() => {});
       }
     }
 
@@ -5316,10 +5326,118 @@ async function saveSearchRecord({
 }
 
 // =====================================================
-// RECOMMEND API
+// SINGLE-CALL FAST AI REFINEMENT (TỔNG HỢP PHÂN TÍCH + XẾP HẠNG TRONG 1 LẦN GỌI AI)
+// =====================================================
+
+async function refineRecommendationsWithAI(
+  products,
+  userRequest,
+  maxRecommendations = MAX_RECOMMENDATIONS,
+  { bypassCache = false } = {}
+) {
+  if (!Array.isArray(products) || products.length === 0) {
+    return null;
+  }
+
+  const limitedProducts = products.slice(0, MAX_PRODUCTS_FOR_AI);
+  const g = userRequest.goals || {};
+  const budgetText =
+    userRequest.budget ||
+    (g.minPrice && g.maxPrice
+      ? `${Math.round(g.minPrice / 1000)}k - ${Math.round(g.maxPrice / 1000)}k`
+      : g.maxPrice
+      ? `Dưới ${Math.round(g.maxPrice / 1000)}k`
+      : g.minPrice
+      ? `Trên ${Math.round(g.minPrice / 1000)}k`
+      : "Linh hoạt");
+
+  const prompt = `Bạn là chuyên gia tư vấn quà tặng Việt Nam tinh tế và am hiểu tâm lý từng lứa tuổi.
+
+YÊU CẦU CỦA NGƯỜI DÙNG:
+- Mô tả: "${userRequest.description || ""}"
+- Đối tượng nhận: "${g.recipientLabel || userRequest.relationship || "Chưa rõ"}" (${g.recipientCode || "general"})
+- Giới tính: "${g.effectiveGender || userRequest.gender || "Chưa rõ"}"
+- Độ tuổi: "${g.ageLabel || userRequest.age || "Chưa rõ"}"
+- Dịp tặng: "${g.occasionLabel || userRequest.occasion || "Chung"}"
+- Ngân sách: "${budgetText}"
+- Sở thích: "${getInterestText(userRequest.interests)}"
+
+DANH SÁCH ỨNG VIÊN ĐÃ QUA LỌC (${limitedProducts.length} món):
+${JSON.stringify(
+  limitedProducts.map((p) => ({
+    id: String(p.id),
+    name: p.name,
+    price: p.price,
+    category: p.category,
+  }))
+)}
+
+NHIỆM VỤ:
+1. Chọn tối đa ${maxRecommendations} món quà ĐÚNG ĐỐI TƯỢNG, ĐÚNG ĐỘ TUỔI, ĐÚNG GIỚI TÍNH, ĐÚNG NGÂN SÁCH và ĐA DẠNG NHẤT (ưu tiên nhiều loại quà khác nhau, tránh chọn toàn món trùng kiểu).
+2. TUYỆT ĐỐI KHÔNG chọn sản phẩm lệch lứa tuổi/giới tính (ví dụ: trẻ em nhỏ tuổi không gợi ý nước hoa, trang sức người lớn, mỹ phẩm; người lớn tuổi ưu tiên sức khỏe/trà/thư giãn).
+3. Viết "summary": 2 câu tư vấn tự nhiên, ấm áp, đúng người đúng dịp.
+4. Tạo "keywords": 4-6 thẻ đặc điểm ngắn gọn.
+5. Với mỗi món trong "rankings", viết "reason" 1 câu tiếng Việt ngắn gọn, thuyết phục gắn với người nhận & dịp tặng, "score" từ 84-98.
+
+Chỉ trả về JSON OBJECT thuần túy (không markdown, không giải thích):
+{
+  "summary": "...",
+  "keywords": ["...", "..."],
+  "rankings": [
+    { "id": "id_san_pham", "score": 96, "reason": "..." }
+  ]
+}`;
+
+  try {
+    const raw = await askAI(prompt, {
+      timeoutMs: 6000,
+      bypassCache,
+      temperature: bypassCache ? 0.85 : 0.65,
+    });
+    const cleaned = cleanGeminiJSON(raw);
+    const parsed = JSON.parse(cleaned);
+    if (!parsed || typeof parsed !== "object") return null;
+
+    const productMap = new Map(limitedProducts.map((p) => [String(p.id), p]));
+    const rankedProducts = Array.isArray(parsed.rankings)
+      ? parsed.rankings
+          .map((item) => {
+            const prod = productMap.get(String(item.id));
+            if (!prod) return null;
+            return {
+              ...prod,
+              score: Math.max(80, Math.min(99, Number(item.score) || prod.score || 90)),
+              reason:
+                typeof item.reason === "string" && item.reason.trim()
+                  ? item.reason.trim()
+                  : prod.reason,
+            };
+          })
+          .filter(Boolean)
+      : [];
+
+    return {
+      summary:
+        typeof parsed.summary === "string" && parsed.summary.trim()
+          ? parsed.summary.trim()
+          : "",
+      keywords: Array.isArray(parsed.keywords)
+        ? parsed.keywords.filter(Boolean).slice(0, 7)
+        : [],
+      products: rankedProducts,
+    };
+  } catch (err) {
+    console.warn("[Fast AI Refine] Fallback to pre-scored results:", err.message);
+    return null;
+  }
+}
+
+// =====================================================
+// RECOMMEND API (SIÊU NHANH: RAM CATALOG < 50ms + SINGLE-CALL AI < 1.2s)
 // =====================================================
 
 app.post("/api/recommend", async (req, res) => {
+  const reqStart = Date.now();
   try {
     const {
       description,
@@ -5331,28 +5449,23 @@ app.post("/api/recommend", async (req, res) => {
       interests,
       mode,
       ai: cachedAI,
-      searchQueries: cachedSearchQueries,
       historyId: incomingHistoryId,
+      excludeIds,
+      variationSeed,
     } = req.body;
 
-    if (!description && !relationship && !occasion && !interests?.length) {
+    if (!description && !relationship && !occasion && !interests?.length && !gender && !age && !budget) {
       return res.status(400).json({
         success: false,
-
         message: "Vui lòng nhập thông tin quà tặng.",
       });
     }
 
-    const recommendMode = mode === "refresh" ? "refresh" : "cache";
+    const recommendMode =
+      mode === "refresh" ? "refresh" : mode === "shuffle" ? "shuffle" : "cache";
 
-    console.log(`\n===== RECOMMEND MODE: ${recommendMode.toUpperCase()} =====`);
-
-    // =================================================
-    // STEP 1
-    // CHUẨN BỊ MỤC TIÊU QUÀ TẶNG + AI + SEARCH QUERIES
-    // =================================================
-
-    const baseGoals = detectGiftGoals({
+    // Bước 1: Phân tích sâu đối tượng + độ tuổi + giới tính + ngân sách + dịp (< 1ms)
+    const activeGoals = giftEngine.detectGiftGoals({
       description,
       relationship,
       gender,
@@ -5362,444 +5475,261 @@ app.post("/api/recommend", async (req, res) => {
       interests,
     });
 
-    let ai = cachedAI || null;
-
-    let searchQueries = normalizeSearchQueries(cachedSearchQueries);
+    const seed = variationSeed || Date.now();
+    const excludeList = Array.isArray(excludeIds) ? excludeIds : [];
 
     // =================================================
-    // CACHE MODE
+    // CACHE & SHUFFLE MODE (PHẢN HỒI TỨC THÌ TỪ RAM < 50ms!)
     // =================================================
-
-    if (recommendMode === "cache") {
-      let items = [];
-
-      if (
-        searchQueries.length > 0 &&
-        Array.isArray(cachedAI?.items) &&
-        cachedAI.items.length > 0
-      ) {
-        console.log(
-          "CACHE: using searchQueries and atomic items supplied by frontend.",
-        );
-
-        items = cachedAI.items;
-
-        ai = {
-          summary:
-            cachedAI?.summary || "Đang tìm sản phẩm trong cơ sở dữ liệu.",
-
-          items: cachedAI.items,
-
-          keywords: Array.isArray(cachedAI?.keywords) ? cachedAI.keywords : [],
-
-          searchQueries,
-
-          goals: cachedAI?.goals || baseGoals,
-        };
-      } else {
-        /*
-         * Lần đầu frontend gửi yêu cầu:
-         * Gemini phân tích, tách ra:
-         * - goals: đối tượng nhận, dịp tặng, giới tính, ngân sách, danh mục ưu tiên
-         * - items: các món quà cụ thể phù hợp
-         * - searchQueries: từ khóa tìm kiếm quà tặng
-         * - summary & keywords
-         */
-        console.log(
-          "CACHE: analyzing request and extracting gift goals & atomic items with Gemini...",
-        );
-
-        ai = await analyzeGiftRequest({
-          description,
-          relationship,
-          gender,
-          age,
-          occasion,
-          budget,
-          interests,
+    if (recommendMode === "cache" || recommendMode === "shuffle") {
+      const { products: recommendations, totalMatched } =
+        await giftEngine.queryFastDiverseProducts({
+          items: activeGoals.goalItems,
+          searchQueries: activeGoals.goalSearchQueries,
+          goals: activeGoals,
+          limit: MAX_RECOMMENDATIONS,
+          excludeIds: excludeList,
+          variationSeed: seed,
         });
 
-        searchQueries = normalizeSearchQueries(ai.searchQueries);
-        ai.searchQueries = searchQueries;
-        items = Array.isArray(ai.items) ? ai.items : [];
-      }
-
-      const activeGoals = ai?.goals || baseGoals;
-      ai.goals = activeGoals;
-
-      // Luôn đảm bảo trích xuất các món đồ cốt lõi phù hợp mục tiêu người nhận & dịp tặng
-      items = extractAtomicItems(
-        description,
-        relationship,
-        occasion,
-        interests,
-        items,
-        activeGoals,
-      );
-      ai.items = items;
-
-      if (searchQueries.length === 0) {
-        searchQueries = createFallbackSearchQueries(
-          description,
-          relationship,
-          gender,
-          age,
-          occasion,
-          budget,
-          interests,
-        );
-        ai.searchQueries = searchQueries;
-      }
-
-      console.log("Gift goals detected:", {
-        recipient: activeGoals.recipientLabel,
-        occasion: activeGoals.occasionLabel,
-        gender: activeGoals.effectiveGender,
-        categories: activeGoals.goalCategories,
-      });
-      console.log("Atomic items for DB search:", items);
-      console.log("Search queries:", searchQueries);
-
-      // =================================================
-      // TÌM KIẾM TRONG CSDL THEO MỤC TIÊU QUÀ TẶNG & TỪ KHÓA
-      // =================================================
-      console.log(
-        "CACHE: searching MySQL for goal-matched products...",
-      );
-
-      const recommendations = await getRelatedCachedProducts({
-        items,
-        searchQueries,
-        keywords: ai.keywords,
+      const instantAI = giftEngine.buildInstantAIOverview({
         goals: activeGoals,
-        limit: MAX_RECOMMENDATIONS,
+        age,
+        budget,
+        interests,
+        items: activeGoals.goalItems,
       });
 
+      const elapsed = Date.now() - reqStart;
       console.log(
-        `CACHE: returning ${recommendations.length} goal-matched products immediately.`,
+        `[${recommendMode.toUpperCase()}] ${elapsed}ms | recipient=${activeGoals.recipientCode || "general"} age=${activeGoals.ageGroup || "-"} gender=${activeGoals.effectiveGender || "-"} budget=${activeGoals.minPrice || 0}-${activeGoals.maxPrice || "∞"} | matched=${totalMatched} -> returned=${recommendations.length}`
       );
-
-      let savedHistoryId = null;
-      if (recommendations.length > 0 || description) {
-        savedHistoryId = await saveSearchRecord({
-          userId: req.user ? req.user.id : null,
-          queryText: description,
-          relationship,
-          gender,
-          ageRange: age,
-          occasion,
-          budget,
-          interests,
-          aiSummary: ai.summary,
-          aiKeywords: ai.keywords,
-          aiItems: ai.items,
-          products: recommendations,
-          ipAddress: req.ip,
-          existingHistoryId: null,
-        });
-      }
 
       return res.json({
         success: true,
-        mode: "cache",
-        source: "mysql-cache",
-        historyId: savedHistoryId,
+        mode: recommendMode,
+        source: "memory-catalog",
+        historyId: incomingHistoryId || null,
         cacheHit: recommendations.length > 0,
-        refreshAvailable: true,
+        refreshAvailable: recommendMode === "cache",
+        totalMatched,
+        elapsedMs: elapsed,
         message:
           recommendations.length > 0
-            ? `Đã tìm thấy ${recommendations.length} món quà phù hợp${activeGoals.recipientLabel ? ` cho ${activeGoals.recipientLabel}` : ""}${activeGoals.occasionLabel ? ` nhân dịp ${activeGoals.occasionLabel}` : ""}.`
-            : "Chưa có sản phẩm trong cơ sở dữ liệu. Đang tìm sản phẩm mới.",
-        ai,
+            ? `Đã tìm thấy ${recommendations.length} món quà đa dạng${activeGoals.recipientLabel ? ` cho ${activeGoals.recipientLabel}` : ""}${activeGoals.occasionLabel ? ` nhân dịp ${activeGoals.occasionLabel}` : ""} (${elapsed}ms).`
+            : "Đang mở rộng tìm kiếm thêm sản phẩm phù hợp...",
+        ai: instantAI,
         total: recommendations.length,
         products: recommendations,
       });
     }
 
     // =================================================
-    // REFRESH MODE
+    // REFRESH MODE (LIVE TIKI API NẾU THIẾU + 1 LẦN GỌI AI DUY NHẤT)
     // =================================================
-
-    let items = [];
-    if (Array.isArray(cachedAI?.items) && cachedAI.items.length > 0) {
-      items = cachedAI.items;
-    }
-
-    if (searchQueries.length === 0) {
-      if (cachedAI && Array.isArray(cachedAI.searchQueries)) {
-        searchQueries = normalizeSearchQueries(cachedAI.searchQueries);
-      }
-    }
-
-    if (searchQueries.length === 0) {
-      console.log("REFRESH: searchQueries missing. Generating with Gemini...");
-
-      ai = await analyzeGiftRequest({
-        description,
-        relationship,
-        gender,
-        age,
-        occasion,
-        budget,
-        interests,
+    const { products: ramCandidates, totalMatched } =
+      await giftEngine.queryFastDiverseProducts({
+        items: activeGoals.goalItems,
+        searchQueries: activeGoals.goalSearchQueries,
+        goals: activeGoals,
+        limit: MAX_PRODUCTS_FOR_AI,
+        excludeIds: excludeList,
+        variationSeed: seed,
       });
 
-      searchQueries = normalizeSearchQueries(ai.searchQueries);
-      items = Array.isArray(ai.items) ? ai.items : [];
-    } else {
-      console.log(
-        "REFRESH: reusing existing searchQueries and items. Gemini analysis skipped.",
-      );
-
-      ai = {
-        summary: cachedAI?.summary || "Đang phân tích và xếp hạng quà tặng phù hợp nhất.",
-
-        items,
-
-        keywords: Array.isArray(cachedAI?.keywords) ? cachedAI.keywords : [],
-
-        searchQueries,
-
-        goals: cachedAI?.goals || baseGoals,
-      };
-    }
-
-    const activeGoals = ai?.goals || baseGoals;
-    ai.goals = activeGoals;
-
-    items = extractAtomicItems(
-      description,
-      relationship,
-      occasion,
-      interests,
-      items,
-      activeGoals,
-    );
-    ai.items = items;
-
-    if (searchQueries.length === 0) {
-      searchQueries = createFallbackSearchQueries(
-        description,
-        relationship,
-        gender,
-        age,
-        occasion,
-        budget,
-        interests,
-      );
-      ai.searchQueries = searchQueries;
-    }
-
-    console.log("Search queries for REFRESH:", searchQueries);
-
-    const allProducts = [];
-
-    // 1. LẤY CÁC SẢN PHẨM PHÙ HỢP MỤC TIÊU TRONG CSDL ĐỂ LÀM ỨNG VIÊN CHO AI RANKING
-    console.log("REFRESH: retrieving goal-matched candidates from MySQL cache...");
-    const cachedCandidates = await getRelatedCachedProducts({
-      items,
-      searchQueries,
-      keywords: ai.keywords,
-      goals: activeGoals,
-      limit: 18,
-    });
-
-    if (cachedCandidates.length > 0) {
-      allProducts.push(...cachedCandidates);
-    }
-
-    // 2. CHỈ CÀO THÊM LAZADA KHI CSDL CÓ ÍT HƠN 8 ỨNG VIÊN PHÙ HỢP
+    let allCandidates = [...ramCandidates];
     let freshCount = 0;
-    if (cachedCandidates.length < 8) {
-      console.log("REFRESH: starting Lazada crawler for queries:", searchQueries);
-      const scrapeResults = await scrapeQueriesWithLimit(searchQueries);
 
-      for (const result of scrapeResults) {
-        const { keyword, products } = result;
+    // Chỉ gọi Tiki API trực tiếp (không chạy Selenium chậm!) nếu kho RAM có ít hơn 8 ứng viên phù hợp
+    if (allCandidates.length < MAX_RECOMMENDATIONS) {
+      const liveQueries =
+        activeGoals.goalSearchQueries.length > 0
+          ? activeGoals.goalSearchQueries.slice(0, 2)
+          : [description || activeGoals.goalItems[0] || "quà tặng sinh nhật"].filter(Boolean);
 
-        if (!products || products.length === 0) {
-          console.log(`No fresh products for "${keyword}"`);
-          continue;
-        }
+      console.log("[REFRESH] RAM < 8 candidates, fetching live Tiki API:", liveQueries);
+      const liveProducts = await giftEngine.fetchLiveMarketplaceParallel(liveQueries, 2);
 
-        console.log(`Fresh products for "${keyword}": ${products.length}`);
+      if (liveProducts.length > 0) {
+        // Lưu vào MySQL bất đồng bộ ở nền để không làm chậm phản hồi
+        saveProductsToCache(liveQueries[0], liveProducts).catch(() => {});
 
-        await saveProductsToCache(keyword, products);
-
-        // Lọc các sản phẩm mới cào qua Bộ lọc 3 Trụ Cột (Đúng Quà - Đúng Người - Đúng Dịp)
-        const filteredFresh = [];
-        for (const p of products) {
-          const evalRes = evaluateProductForGoals(
+        for (const p of liveProducts) {
+          const evalRes = giftEngine.evaluateProductForGoals(
             p,
             activeGoals,
-            items,
-            searchQueries,
+            activeGoals.goalItems,
+            liveQueries
           );
-          if (evalRes.valid) {
-            filteredFresh.push({
+          if (evalRes.suitable) {
+            allCandidates.push({
               ...p,
-              category: evalRes.category || p.category,
-              score: evalRes.score,
-              reason:
-                p.reason ||
-                `Món quà phù hợp${activeGoals.recipientLabel ? ` tặng ${activeGoals.recipientLabel}` : ""}${activeGoals.occasionLabel ? ` nhân dịp ${activeGoals.occasionLabel}` : ""}.`,
+              category: evalRes.effectiveCategory || p.category,
+              score: evalRes.displayScore,
+              reason: evalRes.reasonText,
             });
+            freshCount++;
           }
         }
-
-        allProducts.push(...filteredFresh);
-        freshCount += filteredFresh.length;
       }
-    } else {
-      console.log(
-        `REFRESH: found ${cachedCandidates.length} strong candidates in DB, skipping live Lazada scrape and proceeding directly to AI ranking.`,
-      );
     }
 
-    // 4. LOẠI BỎ TRÙNG LẶP (CẢ URL/ID VÀ CHỮ KÝ TÊN SẢN PHẨM)
-    const rawUniqueProducts = removeDuplicateProducts(allProducts);
-    const seenTitleSigs = new Set();
-    const uniqueProducts = [];
-    for (const prod of rawUniqueProducts) {
-      const sig = getTitleSignature(prod.name);
-      if (sig && seenTitleSigs.has(sig)) continue;
-      if (sig) seenTitleSigs.add(sig);
-      uniqueProducts.push(prod);
+    // Khử trùng lặp theo ID & chữ ký tên
+    const uniqueCandidates = [];
+    const seenIds = new Set();
+    const seenSigs = new Set();
+    for (const p of allCandidates) {
+      const pid = String(p.id);
+      const sig = giftEngine.getTitleSignature(p.name);
+      if (seenIds.has(pid) || (sig && seenSigs.has(sig))) continue;
+      seenIds.add(pid);
+      if (sig) seenSigs.add(sig);
+      uniqueCandidates.push(p);
     }
 
-    console.log(
-      `Total products for AI ranking: ${uniqueProducts.length} (Fresh: ${freshCount})`,
-    );
+    const baseAI =
+      cachedAI && cachedAI.summary
+        ? { ...cachedAI, goals: activeGoals }
+        : giftEngine.buildInstantAIOverview({
+            goals: activeGoals,
+            age,
+            budget,
+            interests,
+            items: activeGoals.goalItems,
+          });
 
-    if (uniqueProducts.length === 0) {
+    if (uniqueCandidates.length === 0) {
       return res.json({
         success: true,
         mode: "refresh",
-        source: "lazada",
+        source: "tiki",
         cacheHit: false,
         refreshAvailable: false,
-        message: "Không tìm thấy sản phẩm phù hợp.",
-        ai,
+        totalMatched: 0,
+        elapsedMs: Date.now() - reqStart,
+        message: "Không tìm thấy sản phẩm phù hợp trong khoảng giá/yêu cầu này. Hãy thử mở rộng ngân sách hoặc mô tả ngắn gọn hơn.",
+        ai: baseAI,
         total: 0,
         products: [],
       });
     }
 
-    // 5. GEMINI XẾP HẠNG THEO MỤC TIÊU QUÀ TẶNG CỦA NGƯỜI DÙNG
-    const userRequest = {
-      description: description || "",
-      relationship: relationship || "",
-      gender: gender || "",
-      age: age || "",
-      occasion: occasion || "",
-      budget: budget || "",
-      interests: interests || [],
-      summary: ai.summary || "",
-      items: ai.items || [],
-      keywords: ai.keywords || [],
-      searchQueries: ai.searchQueries || [],
-      goals: activeGoals,
+    // Gọi 1 lần AI duy nhất để viết lời tư vấn cá nhân hóa + xếp hạng & viết lý do từng món quà
+    const refined = await refineRecommendationsWithAI(
+      uniqueCandidates,
+      {
+        description: description || "",
+        relationship: relationship || "",
+        gender: gender || "",
+        age: age || "",
+        occasion: occasion || "",
+        budget: budget || "",
+        interests: interests || [],
+        goals: activeGoals,
+      },
+      MAX_RECOMMENDATIONS,
+      { bypassCache: excludeList.length > 0 }
+    );
+
+    const finalAI = {
+      ...baseAI,
+      summary: refined?.summary || baseAI.summary,
+      keywords:
+        refined?.keywords && refined.keywords.length > 0
+          ? refined.keywords
+          : baseAI.keywords,
     };
 
-    console.log(
-      `REFRESH: sending ${Math.min(
-        uniqueProducts.length,
-        MAX_PRODUCTS_FOR_AI,
-      )} products to Gemini ranking...`,
-    );
-
-    const ranking = await rankProductsWithGemini(
-      uniqueProducts,
-      userRequest,
-      MAX_RECOMMENDATIONS,
-    );
-
+    // Lọc kiểm định lại (ĐÃ SỬA LỖI evalRes.valid -> evalRes.suitable!) và giữ đa dạng danh mục
     let recommendations = [];
     const recIds = new Set();
     const recSigs = new Set();
+    const catCounts = new Map();
+    const hasExplicit = activeGoals.explicitItems.length > 0;
+    const maxPerCat = hasExplicit ? MAX_RECOMMENDATIONS : 2;
 
-    if (ranking.length > 0) {
-      const sortedRanking = ranking.sort((a, b) => b.score - a.score);
-      for (const rItem of sortedRanking) {
+    if (refined?.products && refined.products.length > 0) {
+      const sorted = [...refined.products].sort((a, b) => (b.score || 0) - (a.score || 0));
+      for (const item of sorted) {
         if (recommendations.length >= MAX_RECOMMENDATIONS) break;
-        const evalRes = evaluateProductForGoals(
-          rItem,
+        const evalRes = giftEngine.evaluateProductForGoals(
+          item,
           activeGoals,
-          items,
-          searchQueries,
+          activeGoals.goalItems,
+          activeGoals.goalSearchQueries
         );
-        if (!evalRes.valid) continue;
-        const sig = getTitleSignature(rItem.name);
-        if (recIds.has(String(rItem.id)) || (sig && recSigs.has(sig))) continue;
-        recIds.add(String(rItem.id));
+        if (!evalRes.suitable) continue;
+        const pid = String(item.id);
+        const sig = giftEngine.getTitleSignature(item.name);
+        const cat = evalRes.effectiveCategory || item.category;
+        if (recIds.has(pid) || (sig && recSigs.has(sig))) continue;
+        if ((catCounts.get(cat) || 0) >= maxPerCat) continue;
+
+        recIds.add(pid);
         if (sig) recSigs.add(sig);
+        catCounts.set(cat, (catCounts.get(cat) || 0) + 1);
         recommendations.push({
-          ...rItem,
-          category: evalRes.category || rItem.category,
+          ...item,
+          category: cat,
         });
       }
     }
 
+    // Bổ sung từ danh sách ứng viên đã chấm điểm nếu AI chọn ít hơn MAX_RECOMMENDATIONS
     if (recommendations.length < MAX_RECOMMENDATIONS) {
-      if (ranking.length === 0) {
-        console.log(
-          "Gemini ranking unavailable. Using goal-scored products as fallback.",
-        );
-      }
-      for (const product of uniqueProducts) {
+      for (const product of uniqueCandidates) {
         if (recommendations.length >= MAX_RECOMMENDATIONS) break;
-        const sig = getTitleSignature(product.name);
-        if (recIds.has(String(product.id)) || (sig && recSigs.has(sig))) {
-          continue;
-        }
-        recIds.add(String(product.id));
+        const pid = String(product.id);
+        const sig = giftEngine.getTitleSignature(product.name);
+        if (recIds.has(pid) || (sig && recSigs.has(sig))) continue;
+        recIds.add(pid);
         if (sig) recSigs.add(sig);
         recommendations.push({
           ...product,
-          score: product.score || 82,
+          score: product.score || 85,
           reason:
             product.reason ||
-            `Món quà phù hợp${activeGoals.recipientLabel ? ` tặng ${activeGoals.recipientLabel}` : ""}${activeGoals.occasionLabel ? ` nhân dịp ${activeGoals.occasionLabel}` : ""}.`,
+            `Món quà phù hợp${activeGoals.recipientLabel ? ` tặng ${activeGoals.recipientLabel}` : ""}${activeGoals.occasionLabel ? ` dịp ${activeGoals.occasionLabel}` : ""}.`,
         });
       }
     }
 
-    console.log(
-      `REFRESH: returning ${recommendations.length} recommendations ranked by AI.`,
-    );
-
-    let updatedHistoryId = null;
+    // Lưu lịch sử & thống kê bất đồng bộ ở nền (KHÔNG chặn response trả về người dùng!)
     if (recommendations.length > 0 || description) {
-      updatedHistoryId = await saveSearchRecord({
+      saveSearchRecord({
         userId: req.user ? req.user.id : null,
         queryText: description,
-        relationship,
-        gender,
-        ageRange: age,
-        occasion,
+        relationship: relationship || activeGoals.recipientLabel,
+        gender: gender || activeGoals.effectiveGender,
+        ageRange: age || activeGoals.ageLabel,
+        occasion: occasion || activeGoals.occasionLabel,
         budget,
         interests,
-        aiSummary: ai.summary,
-        aiKeywords: ai.keywords,
-        aiItems: ai.items,
+        aiSummary: finalAI.summary,
+        aiKeywords: finalAI.keywords,
+        aiItems: finalAI.items,
         products: recommendations,
         ipAddress: req.ip,
         existingHistoryId: incomingHistoryId || null,
-      });
+      }).catch(() => {});
     }
+
+    const elapsed = Date.now() - reqStart;
+    console.log(
+      `[REFRESH] Done in ${elapsed}ms | AI=${refined ? "ok" : "fallback"} | fresh=${freshCount} | returned=${recommendations.length}`
+    );
 
     return res.json({
       success: true,
       mode: "refresh",
-      source: freshCount > 0 ? "lazada" : "ai-ranked-catalog",
-      historyId: updatedHistoryId,
-      cacheHit: allProducts.length > 0,
+      source: freshCount > 0 ? "tiki-live" : "ai-ranked-catalog",
+      historyId: incomingHistoryId || null,
+      cacheHit: allCandidates.length > 0,
       refreshAvailable: false,
-      message:
-        ranking.length > 0
-          ? `AI đã phân tích sâu và chọn lọc ${recommendations.length} món quà phù hợp nhất${activeGoals.recipientLabel ? ` cho ${activeGoals.recipientLabel}` : ""}${activeGoals.occasionLabel ? ` nhân dịp ${activeGoals.occasionLabel}` : ""}.`
-          : `Đã lọc và xếp hạng ${recommendations.length} món quà phù hợp nhất với mục tiêu của bạn.`,
-      ai,
+      totalMatched: Math.max(totalMatched, uniqueCandidates.length),
+      elapsedMs: elapsed,
+      message: `AI đã chọn lọc ${recommendations.length} món quà đa dạng & chuẩn xác nhất${activeGoals.recipientLabel ? ` cho ${activeGoals.recipientLabel}` : ""}${activeGoals.occasionLabel ? ` dịp ${activeGoals.occasionLabel}` : ""}.`,
+      ai: finalAI,
       total: recommendations.length,
       products: recommendations,
     });
@@ -5808,9 +5738,7 @@ app.post("/api/recommend", async (req, res) => {
 
     res.status(500).json({
       success: false,
-
       message: "Không thể tạo gợi ý quà tặng.",
-
       error: error.message,
     });
   }
@@ -5843,6 +5771,8 @@ app.use((error, req, res, next) => {
 async function startServer() {
   try {
     await initDatabase();
+    // Nạp sẵn toàn bộ kho quà tặng vào RAM ngay khi khởi động để gợi ý tức thì (< 50ms)
+    giftEngine.loadCatalogToMemory(true).catch(() => {});
 
     app.listen(PORT, () => {
       console.log("==========================================");
@@ -5861,7 +5791,7 @@ async function startServer() {
 
       console.log(`Scrape concurrency: ${MAX_SCRAPE_CONCURRENCY}`);
 
-      console.log("Marketplace: Lazada");
+      console.log("Marketplace: Tiki Fast API + RAM Catalog");
 
       console.log("==========================================");
     });
@@ -5877,7 +5807,8 @@ if (require.main === module) {
 }
 
 module.exports = {
-  detectGiftGoals,
-  evaluateProductForGoals,
-  classifyGiftProductByTitle,
+  detectGiftGoals: giftEngine.detectGiftGoals,
+  evaluateProductForGoals: giftEngine.evaluateProductForGoals,
+  classifyGiftProductByTitle: giftEngine.classifyGiftProductByTitle,
+  giftEngine,
 };
