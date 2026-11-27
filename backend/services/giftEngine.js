@@ -2378,6 +2378,7 @@ function detectGiftGoals({
   occasion = "",
   budget = "",
   interests = [],
+  refineMode = "",
 }) {
   const descNorm = normalizeKeyword(description);
   const relNorm = normalizeKeyword(relationship);
@@ -2907,8 +2908,26 @@ function detectGiftGoals({
     recipientKeywords = ["nam", "bạn trai", "đồng hồ nam", "ví da", "gaming", "thể thao"];
   }
 
-  // 4. Phân tích Ngân sách (Budget)
-  const { minPrice, maxPrice } = parseBudgetRange(budNorm, fullText);
+  // 4. Phân tích Ngân sách (Budget) & Áp dụng Tinh chỉnh nhanh 1 chạm (refineMode)
+  let { minPrice, maxPrice } = parseBudgetRange(budNorm, fullText);
+  const activeRefineMode = normalizeKeyword(refineMode);
+  if (activeRefineMode === "cheaper") {
+    if (maxPrice) {
+      maxPrice = Math.max(80000, Math.round(maxPrice * 0.65));
+      minPrice = null;
+    } else if (minPrice) {
+      maxPrice = Math.max(200000, Math.round(minPrice * 0.9));
+      minPrice = null;
+    } else {
+      minPrice = null;
+      maxPrice = 250000;
+    }
+  } else if (activeRefineMode === "premium") {
+    minPrice = Math.max(minPrice || 0, 450000);
+    if (maxPrice && maxPrice < 700000) {
+      maxPrice = null;
+    }
+  }
 
   // 4.5. Phân tích Sở thích chuyên sâu (hỗ trợ vượt định kiến lứa tuổi/giới tính như "người già thích gaming")
   const userInterests = extractUserInterests(fullText, recipientCode, effectiveGender);
@@ -3715,6 +3734,7 @@ function detectGiftGoals({
     interestUnblockWords: userInterests.interestUnblockWords,
     interestItems: userInterests.interestItems,
     interestLabels: userInterests.interestLabels,
+    refineMode: activeRefineMode,
   };
 }
 
@@ -4132,6 +4152,44 @@ function evaluateProductForGoals(row, goals = null, cleanItems = [], searchQueri
     relevance += 48;
   }
 
+  // Điểm thưởng tinh chỉnh nhanh 1 chạm (Thiết thực hơn / Có hộp quà sẵn)
+  if (goals?.refineMode === "practical") {
+    const practicalCats = new Set([
+      "văn phòng & đời sống",
+      "công nghệ & âm thanh",
+      "công nghệ & phụ kiện",
+      "công nghệ & thể thao",
+      "sức khỏe & gia đình",
+      "quà tân gia & gia dụng",
+      "thời trang nam",
+      "thời trang nữ",
+      "phụ kiện nam",
+      "đồ dùng & phụ kiện bé",
+      "học tập & mỹ thuật",
+      "du lịch & đời sống",
+    ]);
+    if (practicalCats.has(catLower)) {
+      relevance += 34;
+    }
+  } else if (goals?.refineMode === "giftbox") {
+    if (
+      nameLower.includes("hộp quà") ||
+      nameLower.includes("set quà") ||
+      nameLower.includes("bộ quà") ||
+      nameLower.includes("kèm hộp") ||
+      nameLower.includes("tặng thiệp") ||
+      nameLower.includes("combo")
+    ) {
+      relevance += 45;
+    }
+  }
+
+  // Điểm thưởng nhẹ từ hành vi thực tế của người dùng (Feedback Loop: Click + Yêu thích)
+  const popScore = row._popularity || 0;
+  if (popScore > 0) {
+    relevance += Math.min(12, Math.round(Math.log2(1 + popScore) * 3));
+  }
+
   // Thưởng khớp dịp, đối tượng, độ tuổi
   if (goals?.occasionKeywords?.length > 0) {
     for (const occKw of goals.occasionKeywords) {
@@ -4204,7 +4262,21 @@ function evaluateProductForGoals(row, goals = null, cleanItems = [], searchQueri
 let catalogItems = [];
 let catalogLoadedAt = 0;
 let catalogLoadingPromise = null;
+let popularityByName = new Map();
 const CATALOG_TTL_MS = 10 * 60 * 1000; // 10 phút
+
+function bumpProductPopularity(productName, delta = 1) {
+  const key = normalizeKeyword(productName);
+  if (!key) return;
+  const nextVal = (popularityByName.get(key) || 0) + delta;
+  popularityByName.set(key, nextVal);
+  for (const item of catalogItems) {
+    if (item._nameNorm === key) {
+      item._popularity = nextVal;
+      break;
+    }
+  }
+}
 
 function indexRawRow(row) {
   const priceNum =
@@ -4234,6 +4306,7 @@ function indexRawRow(row) {
     _classified: classified,
     _titleSig: getTitleSignature(row.name),
     _subType: getProductSubType(nameNorm, catNorm),
+    _popularity: popularityByName.get(nameNorm) || 0,
   };
 }
 
@@ -4248,15 +4321,44 @@ async function loadCatalogToMemory(force = false) {
   catalogLoadingPromise = (async () => {
     const t0 = Date.now();
     try {
-      const [rows] = await pool.query(
-        `SELECT id, platform, name, price, currency, image, url, condition_name, category, location, search_keyword
-         FROM scraped_products
-         WHERE image IS NOT NULL AND image != '' AND price IS NOT NULL AND price > 0`
-      );
+      const [[rows], [clickRows], [favRows]] = await Promise.all([
+        pool.query(
+          `SELECT id, platform, name, price, currency, image, url, condition_name, category, location, search_keyword
+           FROM scraped_products
+           WHERE image IS NOT NULL AND image != '' AND price IS NOT NULL AND price > 0`
+        ),
+        pool
+          .query(
+            `SELECT product_name, SUM(clicks) as total_clicks
+             FROM product_recommendation_stats
+             WHERE clicks > 0
+             GROUP BY product_name`
+          )
+          .catch(() => [[]]),
+        pool
+          .query(
+            `SELECT product_name, COUNT(*) as fav_count
+             FROM user_favorites
+             GROUP BY product_name`
+          )
+          .catch(() => [[]]),
+      ]);
+
+      const nextPop = new Map();
+      for (const r of clickRows || []) {
+        const k = normalizeKeyword(r.product_name);
+        if (k) nextPop.set(k, (nextPop.get(k) || 0) + Number(r.total_clicks || 0));
+      }
+      for (const r of favRows || []) {
+        const k = normalizeKeyword(r.product_name);
+        if (k) nextPop.set(k, (nextPop.get(k) || 0) + Number(r.fav_count || 0) * 3);
+      }
+      popularityByName = nextPop;
+
       catalogItems = rows.map(indexRawRow).filter((r) => r._classified.valid && r.image.startsWith("http"));
       catalogLoadedAt = Date.now();
       console.log(
-        `[Catalog RAM] Loaded & indexed ${catalogItems.length}/${rows.length} verified gift products in ${Date.now() - t0}ms`
+        `[Catalog RAM] Loaded & indexed ${catalogItems.length}/${rows.length} verified gift products (${nextPop.size} popularity signals) in ${Date.now() - t0}ms`
       );
       return catalogItems;
     } catch (err) {
@@ -4294,7 +4396,9 @@ async function queryFastDiverseProducts({
   goals = null,
   limit = 8,
   excludeIds = [],
+  dislikedIds = [],
   variationSeed = null,
+  sortBy = "relevance",
 }) {
   const catalog = await loadCatalogToMemory();
   if (!catalog || catalog.length === 0) {
@@ -4307,6 +4411,9 @@ async function queryFastDiverseProducts({
 
   const excludeSet = new Set(
     (Array.isArray(excludeIds) ? excludeIds : []).map((id) => String(id))
+  );
+  const dislikedSet = new Set(
+    (Array.isArray(dislikedIds) ? dislikedIds : []).map((id) => String(id))
   );
 
   // Jitter nhẹ có kiểm soát để mỗi lần tìm/làm mới mang lại kết hợp tươi mới thay vì lặp y hệt
@@ -4323,6 +4430,7 @@ async function queryFastDiverseProducts({
   const scoredExcluded = [];
 
   for (const row of catalog) {
+    if (dislikedSet.has(String(row.id))) continue;
     const evalRes = evaluateProductForGoals(row, goals, cleanItems, searchQueries);
     if (!evalRes.suitable) continue;
 
@@ -4484,6 +4592,12 @@ async function queryFastDiverseProducts({
     selected.push(...extra);
   }
 
+  if (sortBy === "price_asc") {
+    selected.sort((a, b) => (a.price || 0) - (b.price || 0));
+  } else if (sortBy === "price_desc") {
+    selected.sort((a, b) => (b.price || 0) - (a.price || 0));
+  }
+
   return {
     products: selected,
     totalMatched: scoredFresh.length + scoredExcluded.length,
@@ -4638,6 +4752,7 @@ module.exports = {
   matchesItemKeyword,
   loadCatalogToMemory,
   upsertCatalogMemory,
+  bumpProductPopularity,
   queryFastDiverseProducts,
   fetchTikiProductsFast,
   fetchLiveMarketplaceParallel,

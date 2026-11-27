@@ -3,6 +3,7 @@ package com.example.giftai;
 import android.annotation.SuppressLint;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
@@ -24,23 +25,25 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
+
+import java.net.HttpURLConnection;
+import java.net.URL;
 
 public class MainActivity extends AppCompatActivity {
 
-    // =========================================================================
-    // CẤU HÌNH ĐỊA CHỈ TRUY CẬP (APP URL)
-    // =========================================================================
-    // Đã liên kết trực tiếp với trang web chính thức trên Vercel:
-    // https://gift-ai-gilt.vercel.app/ (Hoạt động độc lập 24/7, không cần bật máy tính)
-    // =========================================================================
     public static final String APP_URL = "https://gift-ai-gilt.vercel.app/";
+    private static final String BACKEND_HEALTH_URL = "https://giftai-964g.onrender.com/api/health";
 
+    private SwipeRefreshLayout swipeRefresh;
     private WebView webView;
     private ProgressBar progressBar;
+    private LinearLayout splashLayout;
     private LinearLayout errorLayout;
     private Button retryBtn;
 
     private long lastBackPressTime = 0;
+    private boolean splashDismissed = false;
     private ValueCallback<Uri[]> fileUploadCallback;
 
     @Override
@@ -48,26 +51,49 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
-        // Đảm bảo nội dung WebView không bị thanh trạng thái (status bar), tai thỏ, camera nốt ruồi che mất
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, windowInsets) -> {
             Insets insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
             v.setPadding(insets.left, insets.top, insets.right, insets.bottom);
             return windowInsets;
         });
 
+        // Đánh thức backend Render ngay trên luồng nền lúc vừa bấm mở App
+        prewarmBackendAsync();
+
         initViews();
         setupWebView();
         setupBackNavigation();
-
-        // Tải trang web chính
         loadApp();
     }
 
+    private void prewarmBackendAsync() {
+        new Thread(() -> {
+            try {
+                HttpURLConnection conn = (HttpURLConnection) new URL(BACKEND_HEALTH_URL).openConnection();
+                conn.setRequestMethod("GET");
+                conn.setConnectTimeout(6000);
+                conn.setReadTimeout(6000);
+                conn.getResponseCode();
+                conn.disconnect();
+            } catch (Exception ignored) {
+            }
+        }).start();
+    }
+
     private void initViews() {
+        swipeRefresh = findViewById(R.id.swipeRefresh);
         webView = findViewById(R.id.webView);
         progressBar = findViewById(R.id.progressBar);
+        splashLayout = findViewById(R.id.splashLayout);
         errorLayout = findViewById(R.id.errorLayout);
         retryBtn = findViewById(R.id.retryBtn);
+
+        swipeRefresh.setColorSchemeColors(Color.parseColor("#E11D48"), Color.parseColor("#FF7A59"));
+        swipeRefresh.setOnRefreshListener(() -> webView.reload());
+
+        // Chỉ cho phép vuốt làm mới khi đang ở đầu trang web
+        webView.setOnScrollChangeListener((v, scrollX, scrollY, oldScrollX, oldScrollY) ->
+                swipeRefresh.setEnabled(scrollY == 0));
 
         retryBtn.setOnClickListener(v -> {
             errorLayout.setVisibility(View.GONE);
@@ -76,44 +102,46 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
+    private void dismissSplashSmoothly() {
+        if (splashDismissed || splashLayout == null) return;
+        splashDismissed = true;
+        splashLayout.animate()
+                .alpha(0f)
+                .setDuration(260)
+                .withEndAction(() -> splashLayout.setVisibility(View.GONE))
+                .start();
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     private void setupWebView() {
         WebSettings settings = webView.getSettings();
 
-        // Kích hoạt JavaScript & Lưu trữ dữ liệu LocalStorage (bắt buộc cho React)
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
 
-        // Hỗ trợ hiển thị giao diện Web Responsive trên mobile
         settings.setUseWideViewPort(true);
         settings.setLoadWithOverviewMode(true);
         settings.setSupportZoom(false);
 
-        // Cho phép truy cập file & mixed content (HTTP/HTTPS)
         settings.setAllowFileAccess(true);
         settings.setAllowContentAccess(true);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
-
-        // Tối ưu bộ nhớ cache
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
 
-        // Đặt User-Agent để web nhận diện là app Android
         String defaultUA = settings.getUserAgentString();
-        settings.setUserAgentString(defaultUA + " GiftAI-Android-App/1.0");
+        settings.setUserAgentString(defaultUA + " GiftAI-Android-App/1.1");
 
-        // Xử lý mở link & bắt lỗi trang
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 String url = request.getUrl().toString();
 
-                // Nếu là link nội bộ app (10.0.2.2, localhost hoặc domain web của bạn)
                 if (url.contains("10.0.2.2") || url.contains("localhost") || url.contains("vercel.app") || url.startsWith("file://")) {
-                    return false; // Mở tiếp tục trong WebView
+                    return false;
                 }
 
-                // Nếu là link sàn thương mại điện tử (Lazada, Shopee) hoặc MXH (Facebook, Zalo) -> Mở bằng trình duyệt ngoài
+                // Link sàn TMĐT (Tiki, Lazada, Shopee) hoặc MXH -> mở bằng ứng dụng / trình duyệt ngoài
                 try {
                     Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
                     startActivity(intent);
@@ -134,18 +162,21 @@ public class MainActivity extends AppCompatActivity {
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 progressBar.setVisibility(View.GONE);
+                swipeRefresh.setRefreshing(false);
+                dismissSplashSmoothly();
             }
 
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 super.onReceivedError(view, request, error);
                 if (request.isForMainFrame()) {
+                    swipeRefresh.setRefreshing(false);
                     String failedUrl = request.getUrl().toString();
-                    // Nếu mất mạng hoặc không kết nối được online, tự động mở bản web offline tích hợp sẵn trong App
                     if (!failedUrl.startsWith("file://")) {
                         view.loadUrl("file:///android_asset/www/index.html");
                         return;
                     }
+                    dismissSplashSmoothly();
                     progressBar.setVisibility(View.GONE);
                     webView.setVisibility(View.GONE);
                     errorLayout.setVisibility(View.VISIBLE);
@@ -153,13 +184,16 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
-        // Xử lý thanh tiến trình tải trang & hộp thoại JavaScript (Alert, Confirm)
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onProgressChanged(WebView view, int newProgress) {
                 progressBar.setProgress(newProgress);
+                if (newProgress >= 85) {
+                    dismissSplashSmoothly();
+                }
                 if (newProgress == 100) {
                     progressBar.setVisibility(View.GONE);
+                    swipeRefresh.setRefreshing(false);
                 } else {
                     progressBar.setVisibility(View.VISIBLE);
                 }
@@ -191,14 +225,12 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void setupBackNavigation() {
-        // Xử lý nút Back của điện thoại Android
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
                 if (webView.canGoBack()) {
                     webView.goBack();
                 } else {
-                    // Nhấn 2 lần trong vòng 2 giây để thoát app
                     if (System.currentTimeMillis() - lastBackPressTime < 2000) {
                         setEnabled(false);
                         getOnBackPressedDispatcher().onBackPressed();

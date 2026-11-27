@@ -1,0 +1,141 @@
+const pool = require("./mysql");
+const { classifyGiftProductByTitle, normalizeKeyword } = require("../services/giftEngine");
+
+function isTrulyThematicCategory(nameNorm, category) {
+  if (category === "Quà Phục Sinh & Lễ Hội") {
+    return (
+      nameNorm.includes("phục sinh") ||
+      nameNorm.includes("easter") ||
+      nameNorm.includes("trứng") ||
+      nameNorm.includes("thỏ") ||
+      nameNorm.includes("kinder")
+    );
+  }
+  if (category === "Quà Giáng Sinh & Lưu Niệm") {
+    return (
+      nameNorm.includes("giáng sinh") ||
+      nameNorm.includes("noel") ||
+      nameNorm.includes("christmas") ||
+      nameNorm.includes("cây thông") ||
+      nameNorm.includes("tuần lộc") ||
+      nameNorm.includes("quả cầu tuyết") ||
+      nameNorm.includes("khăn len") ||
+      nameNorm.includes("tất len")
+    );
+  }
+  if (category === "Quà Halloween & Hóa Trang") {
+    return (
+      nameNorm.includes("halloween") ||
+      nameNorm.includes("hóa trang") ||
+      nameNorm.includes("cosplay") ||
+      nameNorm.includes("bí ngô") ||
+      nameNorm.includes("mặt nạ") ||
+      nameNorm.includes("áo choàng") ||
+      nameNorm.includes("phù thủy") ||
+      nameNorm.includes("ma cà rồng") ||
+      nameNorm.includes("đầu lâu")
+    );
+  }
+  return false;
+}
+
+async function cleanCatalog() {
+  const conn = await pool.getConnection();
+  try {
+    const [rows] = await conn.query(
+      "SELECT id, name, price, image, url, category FROM scraped_products ORDER BY id DESC"
+    );
+    console.log(`=== DATA HYGIENE AUDIT: ${rows.length} rows ===`);
+
+    const idsToDelete = [];
+    const updates = []; // { id, category }
+    const seenNameNorm = new Set();
+    let junkCount = 0;
+    let dupCount = 0;
+    let recatCount = 0;
+
+    for (const row of rows) {
+      const nameNorm = normalizeKeyword(row.name);
+      const priceNum = Number(row.price);
+
+      // 1. Xóa thiếu ảnh, giá lỗi, hoặc tên quá ngắn
+      if (
+        !nameNorm ||
+        nameNorm.length < 4 ||
+        !row.image ||
+        !String(row.image).startsWith("http") ||
+        !Number.isFinite(priceNum) ||
+        priceNum < 15000
+      ) {
+        idsToDelete.push(row.id);
+        junkCount++;
+        continue;
+      }
+
+      // 2. Xóa trùng tên tuyệt đối (giữ bản mới nhất vì ORDER BY id DESC)
+      if (seenNameNorm.has(nameNorm)) {
+        idsToDelete.push(row.id);
+        dupCount++;
+        continue;
+      }
+      seenNameNorm.add(nameNorm);
+
+      // 3. Phân loại lại thuần túy theo tên sản phẩm (chỉ giữ holiday category nếu tên thực sự khớp chủ đề)
+      const hintCat = isTrulyThematicCategory(nameNorm, row.category) ? row.category : "";
+      const classified = classifyGiftProductByTitle(row.name, priceNum, hintCat);
+
+      if (!classified.valid) {
+        // Nếu là junk pattern rõ ràng -> xóa khỏi DB
+        if (String(classified.reason || "").startsWith("junk:") || classified.reason === "price_too_low") {
+          idsToDelete.push(row.id);
+          junkCount++;
+        }
+        continue;
+      }
+
+      if (classified.category && classified.category !== row.category) {
+        updates.push({ id: row.id, category: classified.category });
+        recatCount++;
+      }
+    }
+
+    // Thực thi xóa theo batch 200
+    for (let i = 0; i < idsToDelete.length; i += 200) {
+      const batch = idsToDelete.slice(i, i + 200);
+      await conn.query("DELETE FROM scraped_products WHERE id IN (?)", [batch]);
+    }
+
+    // Nhóm các bản ghi cần đổi category theo category mới -> batch UPDATE
+    const byCat = new Map();
+    for (const u of updates) {
+      if (!byCat.has(u.category)) byCat.set(u.category, []);
+      byCat.get(u.category).push(u.id);
+    }
+    for (const [cat, ids] of byCat.entries()) {
+      for (let i = 0; i < ids.length; i += 200) {
+        const batch = ids.slice(i, i + 200);
+        await conn.query("UPDATE scraped_products SET category = ? WHERE id IN (?)", [cat, batch]);
+      }
+    }
+
+    const [[{ remaining }]] = await conn.query("SELECT COUNT(*) as remaining FROM scraped_products");
+    console.log(`Removed junk/invalid: ${junkCount}`);
+    console.log(`Removed exact duplicates: ${dupCount}`);
+    console.log(`Re-categorized accurately: ${recatCount}`);
+    console.log(`Clean catalog total: ${remaining} products!`);
+  } finally {
+    conn.release();
+    await pool.end();
+  }
+}
+
+if (require.main === module) {
+  cleanCatalog()
+    .then(() => process.exit(0))
+    .catch((err) => {
+      console.error("Clean catalog error:", err);
+      process.exit(1);
+    });
+}
+
+module.exports = { cleanCatalog };

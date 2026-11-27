@@ -1,15 +1,33 @@
-import { useRef, useState, useEffect, useCallback, type KeyboardEvent } from "react";
-import GreetingCardModal, { type CardContext } from "./GreetingCardModal";
-import MemoryBoxModal from "./MemoryBoxModal";
-import MemoryBoxViewer from "./MemoryBoxViewer";
-import MyMemoryBoxesModal from "./MyMemoryBoxesModal";
-import AuthModal from "./AuthModal";
-import UserHistoryModal from "./UserHistoryModal";
-import UserFavoritesModal from "./UserFavoritesModal";
-import AdminDashboard from "./AdminDashboard";
+import {
+  useRef,
+  useState,
+  useEffect,
+  useCallback,
+  lazy,
+  Suspense,
+  type KeyboardEvent,
+} from "react";
+import type { CardContext } from "./GreetingCardModal";
+import {
+  getDaysUntilAnnualEvent,
+  loadLocalReminders,
+  type GiftReminder,
+} from "./RemindersModal";
 import type { Product, User, SearchHistoryItem, FavoriteItem } from "./types";
 import { API_URL } from "./config";
 import "./App.css";
+
+// Code Splitting (React.lazy): Tách các modal nặng & AdminDashboard khỏi bundle khởi động ban đầu
+const GreetingCardModal = lazy(() => import("./GreetingCardModal"));
+const MemoryBoxModal = lazy(() => import("./MemoryBoxModal"));
+const MemoryBoxViewer = lazy(() => import("./MemoryBoxViewer"));
+const MyMemoryBoxesModal = lazy(() => import("./MyMemoryBoxesModal"));
+const AuthModal = lazy(() => import("./AuthModal"));
+const UserHistoryModal = lazy(() => import("./UserHistoryModal"));
+const UserFavoritesModal = lazy(() => import("./UserFavoritesModal"));
+const AdminDashboard = lazy(() => import("./AdminDashboard"));
+const GiftCompareModal = lazy(() => import("./GiftCompareModal"));
+const RemindersModal = lazy(() => import("./RemindersModal"));
 
 interface RecommendResponse {
   success: boolean;
@@ -55,6 +73,22 @@ function App() {
   const [aiKeywords, setAiKeywords] = useState<string[]>([]);
   const [totalMatched, setTotalMatched] = useState(0);
   const [shuffling, setShuffling] = useState(false);
+
+  // Tinh chỉnh 1 chạm, sắp xếp, Dislike, So sánh AI, Sổ nhắc lịch
+  const [refineMode, setRefineMode] = useState<"" | "cheaper" | "premium" | "practical" | "giftbox">("");
+  const [sortBy, setSortBy] = useState<"relevance" | "price_asc" | "price_desc">("relevance");
+  const [dislikedIds, setDislikedIds] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem("giftfinder_disliked_ids");
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [compareProducts, setCompareProducts] = useState<Product[]>([]);
+  const [compareModalOpen, setCompareModalOpen] = useState(false);
+  const [remindersModalOpen, setRemindersModalOpen] = useState(false);
+  const [reminders, setReminders] = useState<GiftReminder[]>(() => loadLocalReminders());
 
   // State cho Greeting Card Modal
   const [cardModalOpen, setCardModalOpen] = useState(false);
@@ -127,6 +161,33 @@ function App() {
   useEffect(() => {
     fetchFavorites();
   }, [fetchFavorites]);
+
+  // Đánh thức Render backend ngay khi vừa mở Web/App để loại bỏ Cold Start 30-50s
+  useEffect(() => {
+    fetch(`${API_URL}/api/health`).catch(() => {});
+  }, []);
+
+  // Tải Sổ nhắc lịch sinh nhật/dịp đặc biệt
+  useEffect(() => {
+    if (!token) {
+      setReminders(loadLocalReminders());
+      return;
+    }
+    fetch(`${API_URL}/api/reminders`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.success && Array.isArray(data.reminders)) {
+          setReminders(data.reminders);
+        }
+      })
+      .catch(() => {});
+  }, [token]);
+
+  const upcomingRemindersCount = reminders.filter(
+    (r) => getDaysUntilAnnualEvent(r.event_date) <= 14
+  ).length;
 
   const handleAuthSuccess = (newUser: User, newToken: string) => {
     setUser(newUser);
@@ -294,6 +355,8 @@ function App() {
     customOccasion = occasion,
     customBudget = budget,
     customInterests = interests,
+    customRefineMode: "" | "cheaper" | "premium" | "practical" | "giftbox" = "",
+    customSortBy: "relevance" | "price_asc" | "price_desc" = sortBy,
   ) => {
     const value = description.trim();
 
@@ -324,6 +387,7 @@ function App() {
     setShuffling(false);
     setError("");
     setSearched(true);
+    setRefineMode(customRefineMode);
 
     setProducts([]);
     setAiSummary("");
@@ -342,7 +406,7 @@ function App() {
     };
 
     lastRequestPayloadRef.current = requestBody;
-    const querySig = buildQuerySignature(requestBody);
+    const querySig = `${buildQuerySignature(requestBody)}|${customRefineMode}`;
     const prevShownIds = shownIdsByQueryRef.current.get(querySig) || [];
     const variationSeed = Date.now();
 
@@ -366,6 +430,9 @@ function App() {
           ...requestBody,
           mode: "cache",
           excludeIds: prevShownIds,
+          dislikedIds,
+          refineMode: customRefineMode,
+          sortBy: customSortBy,
           variationSeed,
         }),
       });
@@ -447,6 +514,9 @@ function App() {
             searchQueries: cacheData.ai?.searchQueries || undefined,
             historyId: cacheData.historyId || lastHistoryId || undefined,
             excludeIds: prevShownIds,
+            dislikedIds,
+            refineMode: customRefineMode,
+            sortBy: customSortBy,
             variationSeed,
           }),
         });
@@ -555,6 +625,9 @@ function App() {
           ...payload,
           mode: "shuffle",
           excludeIds: alreadyShown,
+          dislikedIds,
+          refineMode,
+          sortBy,
           variationSeed: Date.now(),
         }),
       });
@@ -587,6 +660,95 @@ function App() {
     setOccasion("");
     setBudget("");
     setInterests([]);
+    setRefineMode("");
+  };
+
+  // Tinh chỉnh 1 chạm (Rẻ hơn / Sang trọng hơn / Thiết thực hơn / Có hộp quà)
+  const handleQuickRefine = (nextMode: "cheaper" | "premium" | "practical" | "giftbox") => {
+    const payload = lastRequestPayloadRef.current;
+    if (!payload) return;
+    const toggled = refineMode === nextMode ? "" : nextMode;
+    recommendGifts(
+      payload.description,
+      payload.relationship,
+      payload.gender,
+      payload.age,
+      payload.occasion,
+      payload.budget,
+      payload.interests,
+      toggled,
+      sortBy
+    );
+  };
+
+  // Sắp xếp nhanh trực tiếp trên kết quả
+  const handleSortChange = (nextSort: "relevance" | "price_asc" | "price_desc") => {
+    setSortBy(nextSort);
+    setProducts((prev) => {
+      const copy = [...prev];
+      if (nextSort === "price_asc") {
+        copy.sort((a, b) => (a.price || 0) - (b.price || 0));
+      } else if (nextSort === "price_desc") {
+        copy.sort((a, b) => (b.price || 0) - (a.price || 0));
+      } else {
+        copy.sort((a, b) => (b.score || 0) - (a.score || 0));
+      }
+      return copy;
+    });
+  };
+
+  // Bấm "👎 Không hợp" -> ẩn ngay và không gợi ý lại
+  const handleDislikeProduct = (productId: string) => {
+    const pid = String(productId);
+    setDislikedIds((prev) => {
+      const next = Array.from(new Set([...prev, pid])).slice(-120);
+      try {
+        localStorage.setItem("giftfinder_disliked_ids", JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+    setProducts((prev) => prev.filter((p) => String(p.id) !== pid));
+    setCompareProducts((prev) => prev.filter((p) => String(p.id) !== pid));
+  };
+
+  // Chọn/bỏ chọn sản phẩm để so sánh bằng AI (tối đa 3 món)
+  const toggleCompareProduct = (product: Product) => {
+    setCompareProducts((prev) => {
+      const exists = prev.some((p) => String(p.id) === String(product.id));
+      if (exists) return prev.filter((p) => String(p.id) !== String(product.id));
+      if (prev.length >= 3) return [...prev.slice(1), product];
+      return [...prev, product];
+    });
+  };
+
+  // Tìm quà 1 chạm từ Sổ nhắc lịch
+  const handleFindGiftForReminder = (r: GiftReminder) => {
+    const queryDesc = [
+      `Quà ${r.occasion || "sinh nhật"} cho ${r.relationship || r.person_name}`,
+      r.age_range ? `(${r.age_range})` : "",
+      r.note ? `thích ${r.note}` : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+
+    setSearch(queryDesc);
+    setRelationship(r.relationship || "");
+    setGender(r.gender || "");
+    setAge(r.age_range || "");
+    setOccasion(r.occasion || "");
+    setBudget(r.budget || "");
+    setInterests(Array.isArray(r.interests) ? r.interests : []);
+
+    window.scrollTo({ top: 350, behavior: "smooth" });
+    recommendGifts(
+      queryDesc,
+      r.relationship || "",
+      r.gender || "",
+      r.age_range || "",
+      r.occasion || "",
+      r.budget || "",
+      Array.isArray(r.interests) ? r.interests : []
+    );
   };
 
   // =====================================================
@@ -694,30 +856,34 @@ function App() {
 
   if (viewerShareCode) {
     return (
-      <MemoryBoxViewer
-        shareCode={viewerShareCode}
-        onClose={() => {
-          setViewerShareCode(null);
-          window.history.replaceState({}, "", window.location.pathname);
-        }}
-        onCreateNew={() => {
-          setViewerShareCode(null);
-          window.history.replaceState({}, "", window.location.pathname);
-          setSelectedProductForBox(null);
-          setMemoryBoxModalOpen(true);
-        }}
-      />
+      <Suspense fallback={<div className="loading"><div className="spinner"></div></div>}>
+        <MemoryBoxViewer
+          shareCode={viewerShareCode}
+          onClose={() => {
+            setViewerShareCode(null);
+            window.history.replaceState({}, "", window.location.pathname);
+          }}
+          onCreateNew={() => {
+            setViewerShareCode(null);
+            window.history.replaceState({}, "", window.location.pathname);
+            setSelectedProductForBox(null);
+            setMemoryBoxModalOpen(true);
+          }}
+        />
+      </Suspense>
     );
   }
 
   if (viewMode === "admin" && user && user.role === "admin") {
     return (
-      <AdminDashboard
-        user={user}
-        token={token}
-        apiUrl={API_URL}
-        onBackToStore={() => setViewMode("store")}
-      />
+      <Suspense fallback={<div className="loading"><div className="spinner"></div></div>}>
+        <AdminDashboard
+          user={user}
+          token={token}
+          apiUrl={API_URL}
+          onBackToStore={() => setViewMode("store")}
+        />
+      </Suspense>
     );
   }
 
@@ -751,6 +917,17 @@ function App() {
 
           <div className="header-actions">
             <div className="header-feature-pills">
+              <button
+                className="create-card-header-btn"
+                onClick={() => setRemindersModalOpen(true)}
+                title="Lưu ngày sinh nhật, kỷ niệm của người thân và nhận gợi ý quà 1 chạm"
+              >
+                📅 Nhắc lịch{" "}
+                {upcomingRemindersCount > 0 ? (
+                  <span className="nav-badge-new">{upcomingRemindersCount}</span>
+                ) : null}
+              </button>
+
               <button
                 className="memory-box-header-btn"
                 onClick={() => handleOpenMemoryBoxModal()}
@@ -1306,32 +1483,92 @@ function App() {
               </p>
 
               {!loading && products.length > 0 && (
-                <div style={{ marginTop: "14px", display: "flex", justifyContent: "center", gap: "10px", flexWrap: "wrap" }}>
-                  <button
-                    type="button"
-                    onClick={handleShuffleGifts}
-                    disabled={shuffling}
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "8px",
-                      padding: "10px 20px",
-                      borderRadius: "999px",
-                      border: "1.5px solid #ff4f70",
-                      background: shuffling ? "#fff0f3" : "#ffffff",
-                      color: "#e03150",
-                      fontWeight: 600,
-                      fontSize: "14px",
-                      cursor: shuffling ? "wait" : "pointer",
-                      boxShadow: "0 4px 12px rgba(255, 79, 112, 0.14)",
-                      transition: "all 0.2s ease",
-                    }}
-                  >
-                    <span>{shuffling ? "⏳" : "🔄"}</span>
-                    <span>
-                      {shuffling ? "Đang đổi bộ gợi ý mới..." : "Đổi bộ gợi ý khác (Tức thì)"}
-                    </span>
-                  </button>
+                <div style={{ marginTop: "14px", display: "flex", flexDirection: "column", alignItems: "center", gap: "10px" }}>
+                  {/* Thanh nút đổi gợi ý + tinh chỉnh nhanh 1 chạm */}
+                  <div style={{ display: "flex", justifyContent: "center", gap: "8px", flexWrap: "wrap" }}>
+                    <button
+                      type="button"
+                      onClick={handleShuffleGifts}
+                      disabled={shuffling}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "6px",
+                        padding: "9px 18px",
+                        borderRadius: "999px",
+                        border: "1.5px solid #ff4f70",
+                        background: shuffling ? "#fff0f3" : "#ffffff",
+                        color: "#e03150",
+                        fontWeight: 600,
+                        fontSize: "13px",
+                        cursor: shuffling ? "wait" : "pointer",
+                        boxShadow: "0 4px 12px rgba(255, 79, 112, 0.14)",
+                      }}
+                    >
+                      <span>{shuffling ? "⏳" : "🔄"}</span>
+                      <span>{shuffling ? "Đang đổi..." : "Đổi bộ gợi ý khác"}</span>
+                    </button>
+
+                    {(
+                      [
+                        { id: "cheaper", label: "💸 Rẻ hơn chút" },
+                        { id: "premium", label: "✨ Sang trọng hơn" },
+                        { id: "practical", label: "🛠️ Thiết thực hơn" },
+                        { id: "giftbox", label: "🎁 Có hộp quà sẵn" },
+                      ] as const
+                    ).map((chip) => {
+                      const active = refineMode === chip.id;
+                      return (
+                        <button
+                          key={chip.id}
+                          type="button"
+                          onClick={() => handleQuickRefine(chip.id)}
+                          style={{
+                            padding: "9px 14px",
+                            borderRadius: "999px",
+                            border: active ? "1.5px solid #ff4f70" : "1px solid #e2e8f0",
+                            background: active ? "rgba(255, 79, 112, 0.12)" : "#ffffff",
+                            color: active ? "#be123c" : "#334155",
+                            fontWeight: active ? 700 : 500,
+                            fontSize: "13px",
+                            cursor: "pointer",
+                          }}
+                        >
+                          {chip.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Thanh sắp xếp nhanh */}
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", fontSize: "13px", color: "#64748b" }}>
+                    <span>Sắp xếp:</span>
+                    {(
+                      [
+                        { id: "relevance", label: "✨ Phù hợp nhất" },
+                        { id: "price_asc", label: "💰 Giá thấp → cao" },
+                        { id: "price_desc", label: "💎 Giá cao → thấp" },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => handleSortChange(opt.id)}
+                        style={{
+                          padding: "5px 12px",
+                          borderRadius: "999px",
+                          border: sortBy === opt.id ? "1px solid #0f172a" : "1px solid #e2e8f0",
+                          background: sortBy === opt.id ? "#0f172a" : "#f8fafc",
+                          color: sortBy === opt.id ? "#ffffff" : "#475569",
+                          fontSize: "12px",
+                          fontWeight: 600,
+                          cursor: "pointer",
+                        }}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
@@ -1693,6 +1930,53 @@ function App() {
                         >
                           🎁 Đóng gói Hộp Kỷ Niệm (Mới)
                         </button>
+
+                        {/* Nút So sánh bằng AI + Không hợp (Feedback Loop) */}
+                        <div style={{ display: "flex", gap: "8px", marginTop: "2px" }}>
+                          <button
+                            type="button"
+                            onClick={() => toggleCompareProduct(product)}
+                            style={{
+                              flex: 1,
+                              padding: "8px 10px",
+                              borderRadius: "10px",
+                              border: compareProducts.some((p) => String(p.id) === String(product.id))
+                                ? "1.5px solid #2563eb"
+                                : "1px solid #e2e8f0",
+                              background: compareProducts.some((p) => String(p.id) === String(product.id))
+                                ? "#eff6ff"
+                                : "#f8fafc",
+                              color: compareProducts.some((p) => String(p.id) === String(product.id))
+                                ? "#1d4ed8"
+                                : "#475569",
+                              fontSize: "12px",
+                              fontWeight: 600,
+                              cursor: "pointer",
+                            }}
+                          >
+                            {compareProducts.some((p) => String(p.id) === String(product.id))
+                              ? "✓ Đã chọn so sánh"
+                              : "⚖️ So sánh"}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleDislikeProduct(product.id)}
+                            title="Ẩn món quà này và tránh gợi ý lại"
+                            style={{
+                              padding: "8px 12px",
+                              borderRadius: "10px",
+                              border: "1px solid #e2e8f0",
+                              background: "#f8fafc",
+                              color: "#64748b",
+                              fontSize: "12px",
+                              fontWeight: 600,
+                              cursor: "pointer",
+                            }}
+                          >
+                            👎 Không hợp
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -1787,73 +2071,167 @@ function App() {
         </div>
       </footer>
 
-      {/* ================= GREETING CARD MODAL ================= */}
+      {/* ================= FLOATING COMPARE BAR ================= */}
 
-      <GreetingCardModal
-        isOpen={cardModalOpen}
-        onClose={() => setCardModalOpen(false)}
-        initialContext={cardContext}
-      />
+      {compareProducts.length > 0 && (
+        <div
+          style={{
+            position: "fixed",
+            bottom: "18px",
+            left: "50%",
+            transform: "translateX(-50%)",
+            zIndex: 9000,
+            background: "#0f172a",
+            color: "#ffffff",
+            padding: "10px 18px",
+            borderRadius: "999px",
+            boxShadow: "0 14px 36px rgba(15, 23, 42, 0.35)",
+            display: "flex",
+            alignItems: "center",
+            gap: "12px",
+            maxWidth: "94vw",
+            flexWrap: "wrap",
+            justifyContent: "center",
+          }}
+        >
+          <span style={{ fontSize: "13px", fontWeight: 600 }}>
+            ⚖️ Đã chọn {compareProducts.length}/3 món quà
+          </span>
+          <button
+            type="button"
+            disabled={compareProducts.length < 2}
+            onClick={() => setCompareModalOpen(true)}
+            style={{
+              background: compareProducts.length >= 2 ? "linear-gradient(135deg, #ff4f70, #ff7a59)" : "#475569",
+              color: "#fff",
+              border: "none",
+              borderRadius: "999px",
+              padding: "7px 16px",
+              fontSize: "13px",
+              fontWeight: 700,
+              cursor: compareProducts.length >= 2 ? "pointer" : "not-allowed",
+            }}
+          >
+            {compareProducts.length >= 2 ? "So sánh bằng AI ngay →" : "Chọn thêm 1 món nữa"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setCompareProducts([])}
+            style={{
+              background: "transparent",
+              color: "#cbd5e1",
+              border: "none",
+              fontSize: "13px",
+              cursor: "pointer",
+            }}
+          >
+            ✕ Bỏ chọn
+          </button>
+        </div>
+      )}
 
-      {/* ================= AUTH MODAL (ĐĂNG NHẬP / ĐĂNG KÝ) ================= */}
+      {/* ================= LAZY MODALS (CHỈ TẢI KHI MỞ) ================= */}
 
-      <AuthModal
-        isOpen={authModalOpen}
-        onClose={() => setAuthModalOpen(false)}
-        initialTab={authModalTab}
-        onAuthSuccess={handleAuthSuccess}
-        apiUrl={API_URL}
-      />
+      <Suspense fallback={null}>
+        {cardModalOpen && (
+          <GreetingCardModal
+            isOpen={cardModalOpen}
+            onClose={() => setCardModalOpen(false)}
+            initialContext={cardContext}
+          />
+        )}
 
-      {/* ================= USER HISTORY MODAL (LỊCH SỬ GỢI Ý QUÀ) ================= */}
+        {authModalOpen && (
+          <AuthModal
+            isOpen={authModalOpen}
+            onClose={() => setAuthModalOpen(false)}
+            initialTab={authModalTab}
+            onAuthSuccess={handleAuthSuccess}
+            apiUrl={API_URL}
+          />
+        )}
 
-      <UserHistoryModal
-        isOpen={historyModalOpen}
-        onClose={() => setHistoryModalOpen(false)}
-        token={token}
-        apiUrl={API_URL}
-        onRerunSearch={handleRerunSearch}
-      />
+        {historyModalOpen && (
+          <UserHistoryModal
+            isOpen={historyModalOpen}
+            onClose={() => setHistoryModalOpen(false)}
+            token={token}
+            apiUrl={API_URL}
+            onRerunSearch={handleRerunSearch}
+          />
+        )}
 
-      {/* ================= USER FAVORITES MODAL (QUÀ YÊU THÍCH) ================= */}
+        {favoritesModalOpen && (
+          <UserFavoritesModal
+            isOpen={favoritesModalOpen}
+            onClose={() => setFavoritesModalOpen(false)}
+            token={token}
+            apiUrl={API_URL}
+          />
+        )}
 
-      <UserFavoritesModal
-        isOpen={favoritesModalOpen}
-        onClose={() => setFavoritesModalOpen(false)}
-        token={token}
-        apiUrl={API_URL}
-      />
+        {memoryBoxModalOpen && (
+          <MemoryBoxModal
+            isOpen={memoryBoxModalOpen}
+            onClose={() => setMemoryBoxModalOpen(false)}
+            initialProduct={selectedProductForBox}
+            initialOccasion={occasion}
+            initialRelationship={relationship}
+            token={token}
+            onOpenViewer={(code) => {
+              setMemoryBoxModalOpen(false);
+              setViewerShareCode(code);
+            }}
+          />
+        )}
 
-      {/* ================= MEMORY BOX MODAL (HỘP QUÀ KỶ NIỆM ẢO 3D & CHIA SẺ MXH) ================= */}
+        {myMemoryBoxesOpen && (
+          <MyMemoryBoxesModal
+            isOpen={myMemoryBoxesOpen}
+            onClose={() => setMyMemoryBoxesOpen(false)}
+            token={token}
+            onOpenViewer={(code) => {
+              setMyMemoryBoxesOpen(false);
+              setViewerShareCode(code);
+            }}
+            onCreateNew={() => {
+              setSelectedProductForBox(null);
+              setMemoryBoxModalOpen(true);
+            }}
+          />
+        )}
 
-      <MemoryBoxModal
-        isOpen={memoryBoxModalOpen}
-        onClose={() => setMemoryBoxModalOpen(false)}
-        initialProduct={selectedProductForBox}
-        initialOccasion={occasion}
-        initialRelationship={relationship}
-        token={token}
-        onOpenViewer={(code) => {
-          setMemoryBoxModalOpen(false);
-          setViewerShareCode(code);
-        }}
-      />
+        {compareModalOpen && (
+          <GiftCompareModal
+            isOpen={compareModalOpen}
+            onClose={() => setCompareModalOpen(false)}
+            products={compareProducts}
+            context={{
+              description: search,
+              relationship,
+              gender,
+              age,
+              occasion,
+              budget,
+            }}
+            onRemoveProduct={(id) =>
+              setCompareProducts((prev) => prev.filter((p) => String(p.id) !== String(id)))
+            }
+            onTrackClick={trackProductClick}
+          />
+        )}
 
-      {/* ================= MY MEMORY BOXES MODAL (QUẢN LÝ HỘP QUÀ CỦA TÔI) ================= */}
-
-      <MyMemoryBoxesModal
-        isOpen={myMemoryBoxesOpen}
-        onClose={() => setMyMemoryBoxesOpen(false)}
-        token={token}
-        onOpenViewer={(code) => {
-          setMyMemoryBoxesOpen(false);
-          setViewerShareCode(code);
-        }}
-        onCreateNew={() => {
-          setSelectedProductForBox(null);
-          setMemoryBoxModalOpen(true);
-        }}
-      />
+        {remindersModalOpen && (
+          <RemindersModal
+            isOpen={remindersModalOpen}
+            onClose={() => setRemindersModalOpen(false)}
+            token={token}
+            reminders={reminders}
+            onRemindersChange={setReminders}
+            onFindGiftForReminder={handleFindGiftForReminder}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

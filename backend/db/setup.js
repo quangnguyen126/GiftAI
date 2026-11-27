@@ -109,6 +109,26 @@ async function setupTables() {
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     `);
 
+    // 4.2 Bảng gift_reminders (Sổ nhắc lịch sinh nhật & dịp đặc biệt của người thân)
+    await conn.query(`
+      CREATE TABLE IF NOT EXISTS gift_reminders (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NOT NULL,
+        person_name VARCHAR(150) NOT NULL,
+        relationship VARCHAR(100) NULL,
+        gender VARCHAR(30) NULL,
+        age_range VARCHAR(80) NULL,
+        occasion VARCHAR(120) DEFAULT 'Sinh nhật',
+        event_date DATE NOT NULL,
+        budget VARCHAR(100) NULL,
+        interests JSON NULL,
+        note TEXT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_reminder_user (user_id),
+        INDEX idx_reminder_date (event_date)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    `);
+
     // 5. Khởi tạo tài khoản Admin mặc định nếu chưa có
     let adminId = null;
     const [existingAdmin] = await conn.query("SELECT id FROM users WHERE email = ?", [

@@ -1,6 +1,7 @@
 const express = require("express");
 const pool = require("../db/mysql");
 const { authenticateUser, requireAuth } = require("../middleware/auth");
+const { bumpProductPopularity } = require("../services/giftEngine");
 
 const router = express.Router();
 
@@ -167,8 +168,9 @@ router.post("/favorites", async (req, res) => {
       `INSERT INTO user_favorites 
        (user_id, product_name, product_price, product_image, product_url, platform, score) 
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [userId, product_name, product_price || null, product_image || null, product_url || null, platform || "lazada", score || 0]
+      [userId, product_name, product_price || null, product_image || null, product_url || null, platform || "tiki", score || 0]
     );
+    bumpProductPopularity(product_name, 3);
 
     return res.json({
       success: true,

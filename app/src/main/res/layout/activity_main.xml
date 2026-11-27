@@ -6,11 +6,17 @@
     android:fitsSystemWindows="true"
     android:background="#FFFFFF">
 
-    <!-- Webview hiển thị giao diện GiftAI -->
-    <WebView
-        android:id="@+id/webView"
+    <!-- Vuốt xuống để làm mới trang (Pull-to-Refresh) bọc WebView -->
+    <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+        android:id="@+id/swipeRefresh"
         android:layout_width="match_parent"
-        android:layout_height="match_parent" />
+        android:layout_height="match_parent">
+
+        <WebView
+            android:id="@+id/webView"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+    </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
 
     <!-- Thanh tiến trình tải trang mỏng màu hồng chủ đạo -->
     <ProgressBar
@@ -24,11 +30,52 @@
         android:progressTint="#E11D48"
         android:visibility="gone" />
 
-    <!-- Giao diện báo lỗi & nút Thử lại khi mất kết nối mạng hoặc server chưa bật -->
+    <!-- Màn hình chờ Splash thương hiệu GiftAI (tự ẩn mượt khi tải xong trang) -->
+    <LinearLayout
+        android:id="@+id/splashLayout"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#FFF5F7"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="32dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="🎁"
+            android:textSize="72sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="GiftFinder AI"
+            android:textColor="#E11D48"
+            android:textSize="28sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="Trợ lý tìm quà tặng thông minh"
+            android:textColor="#64748B"
+            android:textSize="14sp" />
+
+        <ProgressBar
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:layout_marginTop="24dp"
+            android:indeterminateTint="#E11D48" />
+    </LinearLayout>
+
+    <!-- Giao diện báo lỗi & nút Thử lại khi mất kết nối mạng -->
     <LinearLayout
         android:id="@+id/errorLayout"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:background="#FFFFFF"
         android:gravity="center"
         android:orientation="vertical"
         android:padding="32dp"
