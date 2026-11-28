@@ -487,6 +487,42 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
     "dây tưới",
     "đầu phun",
     "máy may",
+    "lọc nước",
+    "mỏ hàn",
+    "xe lăn",
+    "bột canh",
+    "kính ô tô",
+    "dây thoát hiểm",
+    "tạo ren",
+    "khui tháo",
+    "mở nắp lon",
+    "mắt xích xe",
+    "làm móng",
+    "vòm ánh sáng",
+    "ánh sáng sinh học",
+    "xi đánh giày",
+    "wax lông",
+    "dây đồng hồ",
+    "dây da thay thế",
+    "bong bóng bay",
+    "bóng bay",
+    "bộ kim chỉ",
+    "lọ nhựa",
+    "đồ bộ mặc nhà",
+    "bộ đũi trung niên",
+    "bộ quần dài",
+    "ga gối",
+    "cuộn sushi",
+    "bi cầu thạch anh",
+    "quả cầu thạch anh",
+    "thạch anh hồng",
+    "tượng cô gái",
+    "bộ ba chú tiểu",
+    "tranh cổ động",
+    "tranh slogan",
+    "sologan",
+    "bàn thờ",
+    "thờ cúng",
   ];
 
   for (const pat of JUNK_OR_NONGIFT_PATTERNS) {
@@ -593,28 +629,46 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
     };
   }
 
-  // 3.5. Nhóm Thủ Công & Handmade (Thêu tay, đất sét, tự làm nến, móc len, con dấu sáp, origami, resin)
+  // 3.5. Nhóm Thủ Công & Handmade (Thêu tay, đất sét, tự làm nến, móc len, con dấu sáp, origami, resin, thiệp xoắn, handmade)
   if (
-    n.includes("thêu tay") ||
-    n.includes("khung thêu") ||
-    n.includes("đất sét tự khô") ||
-    n.includes("nặn đất sét") ||
-    n.includes("tự làm nến") ||
-    n.includes("nguyên liệu làm nến") ||
-    n.includes("amigurumi") ||
-    n.includes("móc len") ||
-    n.includes("đan len") ||
-    n.includes("con dấu sáp") ||
-    n.includes("niêm phong thư") ||
-    n.includes("origami") ||
-    n.includes("resin epoxy") ||
-    (n.includes("resin") && (n.includes("diy") || n.includes("khuôn") || n.includes("thủ công"))) ||
-    existingCategory === "Thủ Công & Handmade"
+    !n.includes("phễu") &&
+    !n.includes("dripper") &&
+    !n.includes("pour over") &&
+    !n.includes("chậu trồng") &&
+    !n.includes("chậu cây") &&
+    (n.includes("thêu tay") ||
+      n.includes("khung thêu") ||
+      n.includes("thêu nổi") ||
+      n.includes("punch needle") ||
+      n.includes("đất sét") ||
+      n.includes("đất nặn") ||
+      n.includes("tự làm nến") ||
+      n.includes("nguyên liệu làm nến") ||
+      n.includes("amigurumi") ||
+      n.includes("móc len") ||
+      n.includes("đan len") ||
+      n.includes("con dấu sáp") ||
+      n.includes("sáp đóng dấu") ||
+      n.includes("sáp niêm phong") ||
+      n.includes("niêm phong thư") ||
+      n.includes("origami") ||
+      n.includes("gấp giấy") ||
+      n.includes("xếp giấy") ||
+      n.includes("thiệp giấy xoắn") ||
+      n.includes("quilling") ||
+      n.includes("papercraft") ||
+      n.includes("mô hình giấy") ||
+      n.includes("scrapbook") ||
+      n.includes("handmade") ||
+      n.includes("thủ công") ||
+      n.includes("resin epoxy") ||
+      (n.includes("resin") && (n.includes("diy") || n.includes("khuôn") || n.includes("thủ công"))) ||
+      existingCategory === "Thủ Công & Handmade")
   ) {
     return {
       valid: true,
       category: "Thủ Công & Handmade",
-      tags: "đồ thủ công handmade thêu tay đất sét tự khô làm nến móc len con dấu sáp origami resin sáng tạo",
+      tags: "đồ thủ công handmade thêu tay đất sét nặn tự khô làm nến móc len con dấu sáp origami gấp giấy resin sáng tạo",
     };
   }
 
@@ -832,14 +886,23 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
     };
   }
 
-  // 5.5. Nhóm Nghệ Thuật & DIY (Tranh số hóa, nhà gỗ DIY, giá vẽ canvas, tranh đính đá, LEGO hoa)
+  // 5.5. Nhóm Nghệ Thuật & DIY (Tranh số hóa, nhà gỗ DIY, book nook, giá vẽ canvas, tranh đính đá, tranh cạo, LEGO hoa)
   if (
     n.includes("tranh số hóa") ||
     n.includes("tô màu theo số") ||
     n.includes("nhà gỗ diy") ||
+    n.includes("mô hình tự lắp ráp") ||
+    n.includes("mô hình gỗ") ||
+    n.includes("book nook") ||
+    n.includes("booknook") ||
     n.includes("tự lắp ráp") ||
+    n.includes("thế giới tí hon") ||
     n.includes("giá vẽ") ||
     n.includes("khung canvas") ||
+    n.includes("tranh vẽ tay") ||
+    n.includes("tranh cạo") ||
+    n.includes("dụng cụ vẽ") ||
+    n.includes("phác thảo") ||
     n.includes("tranh đính đá") ||
     (n.includes("hoa") && (n.includes("lego") || n.includes("xếp hình"))) ||
     existingCategory === "Nghệ Thuật & DIY"
@@ -847,7 +910,7 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
     return {
       valid: true,
       category: "Nghệ Thuật & DIY",
-      tags: "nghệ thuật diy vẽ tranh số hóa giá vẽ canvas nhà gỗ diy tranh đính đá handmade sáng tạo",
+      tags: "nghệ thuật diy vẽ tranh số hóa mô hình gỗ tự lắp ráp book nook giá vẽ canvas tranh đính đá handmade sáng tạo",
     };
   }
 
@@ -856,6 +919,10 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
     n.includes("kalimba") ||
     n.includes("ukulele") ||
     n.includes("harmonica") ||
+    n.includes("xylophone") ||
+    n.includes("đàn organ") ||
+    n.includes("melodion") ||
+    n.includes("đàn piano") ||
     n.includes("đĩa than") ||
     n.includes("vinyl") ||
     n.includes("micro karaoke") ||
@@ -866,7 +933,7 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
     return {
       valid: true,
       category: "Âm Nhạc & Nhạc Cụ",
-      tags: "âm nhạc nghe nhạc nhạc cụ kalimba ukulele harmonica đĩa than vinyl micro karaoke thư giãn",
+      tags: "âm nhạc nghe nhạc nhạc cụ kalimba ukulele harmonica guitar organ đĩa than vinyl micro karaoke thư giãn",
     };
   }
 
@@ -1008,9 +1075,14 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
     n.includes("gamepad") ||
     n.includes("chuột gaming") ||
     n.includes("chuột không dây gaming") ||
+    n.includes("chuột cơ gaming") ||
+    n.includes("chuột led rgb") ||
+    n.includes("gaming mouse") ||
     n.includes("bàn phím cơ") ||
     n.includes("bàn phím gaming") ||
+    n.includes("bàn phím game") ||
     n.includes("tai nghe gaming") ||
+    n.includes("nghe chụp đầu gaming") ||
     n.includes("lót chuột") ||
     n.includes("soundbar") ||
     n.includes("sò lạnh") ||
@@ -1094,6 +1166,9 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
     n.includes("massage mắt") ||
     n.includes("bồn ngâm chân") ||
     n.includes("chậu ngâm chân") ||
+    n.includes("ngâm chân") ||
+    n.includes("chậu ngâm massage") ||
+    n.includes("bồn ngâm") ||
     n.includes("máy đo huyết áp") ||
     n.includes("súng massage") ||
     n.includes("gối cao su non") ||
@@ -1220,8 +1295,12 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
     n.includes("máy rửa mặt") ||
     n.includes("máy sấy tóc") ||
     n.includes("kem dưỡng") ||
+    n.includes("kem đêm") ||
+    n.includes("sữa dưỡng") ||
     n.includes("dưỡng da") ||
     n.includes("chống lão hóa") ||
+    n.includes("chống lão hoá") ||
+    n.includes("ngăn lão hóa") ||
     n.includes("skincare") ||
     n.includes("serum") ||
     n.includes("sữa tắm") ||
@@ -1326,6 +1405,7 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
   if (
     n.includes("ví da") ||
     n.includes("ví nam") ||
+    n.includes("ví mini nam") ||
     n.includes("bóp da") ||
     n.includes("bóp nam") ||
     n.includes("thắt lưng") ||
@@ -1334,6 +1414,8 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
     n.includes("bật lửa") ||
     n.includes("zippo") ||
     n.includes("túi đeo chéo nam") ||
+    n.includes("túi đeo ngực") ||
+    (n.includes("túi đeo chéo") && n.includes("nam")) ||
     n.includes("dây chuyền nam") ||
     n.includes("dụng cụ sửa chữa đa năng")
   ) {
@@ -1347,7 +1429,8 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
   if (
     n.includes("áo polo") ||
     n.includes("áo sơ mi nam") ||
-    n.includes("áo hoodie nam") ||
+    n.includes("áo hoodie") ||
+    n.includes("áo thun nam") ||
     (n.includes("áo sơ mi") && !n.includes("nữ"))
   ) {
     return {
@@ -1394,7 +1477,13 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
     };
   }
 
-  if (n.includes("máy ảnh") || n.includes("camera") || n.includes("instax")) {
+  if (
+    n.includes("máy ảnh") ||
+    n.includes("máy chụp ảnh") ||
+    n.includes("máy chụp hình") ||
+    n.includes("camera") ||
+    n.includes("instax")
+  ) {
     return {
       valid: true,
       category: "Công Nghệ & Nhiếp Ảnh",
@@ -2093,6 +2182,27 @@ const SEGMENT_ISOLATION = {
       "tinh dầu",
       "váy",
       "đầm",
+      "vườn hoa",
+      "hoa hồng",
+      "hoa tulip",
+      "hoa lily",
+      "lối hoa",
+      "biển hoa",
+      "cánh đồng hoa",
+      "hoa cỏ",
+      "hoa khô",
+      "hoa len",
+      "bình hoa",
+      "hoa hướng dương",
+      "thiệp giấy xoắn",
+      "thiệp sinh nhật",
+      "tố nữ",
+      "tiệc trà",
+      "móc len",
+      "đan len",
+      "thêu tay",
+      "phong thủy",
+      "bục gỗ",
     ],
   },
   kids: {
@@ -2231,6 +2341,27 @@ const SEGMENT_ISOLATION = {
       "hồng sâm",
       "chườm bụng",
       "hoa hồng sáp",
+      "vườn hoa",
+      "hoa hồng",
+      "hoa tulip",
+      "hoa lily",
+      "lối hoa",
+      "biển hoa",
+      "cánh đồng hoa",
+      "hoa cỏ",
+      "hoa khô",
+      "hoa len",
+      "bình hoa",
+      "hoa hướng dương",
+      "thiệp giấy xoắn",
+      "thiệp sinh nhật",
+      "tố nữ",
+      "tiệc trà",
+      "móc len",
+      "đan len",
+      "thêu tay",
+      "phong thủy",
+      "bục gỗ",
     ],
   },
   senior_female: {
@@ -2599,7 +2730,7 @@ const INTEREST_PROFILES = {
       "bộ đổ nhựa resin epoxy",
       "mô hình nhà gỗ diy",
     ],
-    unblockWords: ["thủ công", "handmade", "diy", "thêu", "đất sét", "nến thơm", "len", "origami", "resin", "đồ chơi", "mô hình", "học sinh"],
+    unblockWords: ["thủ công", "handmade", "diy", "đất sét", "origami", "resin", "đồ chơi", "mô hình", "lắp ráp", "xếp hình", "học sinh"],
     label: "Đồ thủ công & Handmade",
   },
   foodie: {
@@ -2965,6 +3096,12 @@ function extractUserInterests(fullText, recipientCode, effectiveGender) {
     interestLabels.push(prof.label);
 
     let cats = [...prof.categories];
+    let itemsToAdd = [...prof.items];
+    const isMale =
+      effectiveGender === "Nam" ||
+      ["child_boy", "teen_boy", "younger_brother", "older_brother", "male_peer", "male_partner", "father", "senior_male"].includes(
+        recipientCode
+      );
     if (key === "books") {
       cats = isChild ? ["Sách & Truyện Thiếu Nhi"] : ["Sách & Tri Thức"];
     } else if (key === "fashion") {
@@ -2975,6 +3112,18 @@ function extractUserInterests(fullText, recipientCode, effectiveGender) {
       cats = ["Đồ Chơi & Mô Hình", "Gaming & Công Nghệ"];
     } else if (key === "art_diy" && isChild) {
       cats = ["Học Tập & Mỹ Thuật", "Đồ Chơi & Mô Hình", "Nghệ Thuật & DIY", "Thủ Công & Handmade"];
+    } else if (key === "handmade" && isMale) {
+      cats = ["Nghệ Thuật & DIY", "Thủ Công & Handmade", "Đồ Chơi & Mô Hình"];
+      itemsToAdd = [
+        "mô hình gỗ tự lắp ráp diy",
+        "mô hình tự lắp ráp diy",
+        "book nook mô hình lắp ráp",
+        "origami gấp giấy nghệ thuật",
+        "đất sét nặn 3d tự khô",
+        "mô hình lắp ráp lego",
+        "đồ da thủ công handmade",
+        "con dấu sáp cổ điển",
+      ];
     } else if (key === "science_astro" && isChild) {
       cats = ["Khoa Học & Khám Phá", "Đồ Chơi & Mô Hình", "Sách & Truyện Thiếu Nhi"];
     }
@@ -2986,7 +3135,7 @@ function extractUserInterests(fullText, recipientCode, effectiveGender) {
     for (const w of prof.unblockWords) {
       interestUnblockWords.add(normalizeKeyword(w));
     }
-    for (const it of prof.items) {
+    for (const it of itemsToAdd) {
       interestItems.push(it);
     }
   }
@@ -4460,6 +4609,11 @@ const MALE_BLOCKED_WORDS = [
   "hoa tai", "khuyên tai", "kẹp tóc", "cài tóc", "bờm tóc", "cài áo",
   "khăn lụa", "túi xách nữ", "ví nữ", "nước hoa nữ", "váy", "đầm",
   "gấu bông", "hoa sáp", "chườm bụng", "bé gái", "mỹ phẩm",
+  "cho bé", "trẻ em", "mầm non",
+  "vườn hoa", "hoa hồng", "hoa tulip", "hoa lily", "lối hoa", "biển hoa",
+  "cánh đồng hoa", "hoa cỏ", "hoa khô", "hoa len", "bình hoa", "hoa hướng dương",
+  "thiệp giấy xoắn", "thiệp sinh nhật",
+  "tố nữ", "tiệc trà", "móc len", "đan len", "thêu tay",
 ];
 
 const MOTHER_BLOCKED_CATS = new Set([

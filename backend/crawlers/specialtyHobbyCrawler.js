@@ -238,6 +238,30 @@ const STORES = [
     maxPrice: 6000000,
     excludeWords: ["dây đàn lẻ", "phím gảy", "pick", "capo lẻ", "bao đàn", "giá đỡ", "dây jack", "cáp tín hiệu", "ốc vít"],
   },
+  {
+    platform: "TheGioiTiHon",
+    type: "shopify",
+    baseUrl: "https://thegioitihon.com.vn",
+    endpoint: "https://thegioitihon.com.vn/collections/all/products.json?limit=50&page=",
+    pages: 3,
+    category: "Nghệ Thuật & DIY",
+    tags: "đồ thủ công handmade diy mô hình gỗ tự lắp ráp book nook thế giới tí hon nhà gỗ lắp ráp sáng tạo nam nữ con trai con gái",
+    minPrice: 60000,
+    maxPrice: 2500000,
+    excludeWords: ["bàn thờ", "thờ cúng", "keo dán lẻ", "nhíp lẻ", "đèn led lẻ", "hộp mica lẻ", "vỏ mica", "phụ kiện lẻ"],
+  },
+  {
+    platform: "CraftAndMore",
+    type: "shopify",
+    baseUrl: "https://craftandmore.vn",
+    endpoint: "https://craftandmore.vn/products.json?limit=50&page=",
+    pages: 3,
+    category: "Thủ Công & Handmade",
+    tags: "đồ thủ công handmade diy sổ tay handmade đồ da thủ công scrapbook con dấu sáp quà tặng sáng tạo nam nữ",
+    minPrice: 40000,
+    maxPrice: 2500000,
+    excludeWords: ["phí", "voucher", "túi giấy", "dịch vụ", "khắc lẻ", "in lẻ"],
+  },
 ];
 
 async function fetchJson(url) {

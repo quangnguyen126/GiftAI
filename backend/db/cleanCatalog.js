@@ -52,6 +52,10 @@ const SPECIALTY_PLATFORMS = new Set([
   "traviet",
   "nhaccutienmanh",
   "hobiverse",
+  "mykingdom",
+  "thienlong",
+  "thegioitihon",
+  "craftandmore",
 ]);
 
 async function cleanCatalog() {
@@ -102,8 +106,12 @@ async function cleanCatalog() {
       const classified = classifyGiftProductByTitle(row.name, priceNum, hintCat);
 
       if (!classified.valid) {
-        // Nếu là junk pattern rõ ràng -> xóa khỏi DB
-        if (String(classified.reason || "").startsWith("junk:") || classified.reason === "price_too_low") {
+        // Xóa hàng junk/giá thấp, VÀ xóa các sản phẩm không khớp tên từ sàn tổng hợp (Tiki/Lazada) để chặn tuyệt đối hàng lạc đề (lọc nước, xe lăn, bi cầu...)
+        if (
+          String(classified.reason || "").startsWith("junk:") ||
+          classified.reason === "price_too_low" ||
+          (!isSpecialty && classified.reason === "unclassified_product")
+        ) {
           idsToDelete.push(row.id);
           junkCount++;
         }
