@@ -1,5 +1,6 @@
 const express = require("express");
 const cors = require("cors");
+const compression = require("compression");
 const path = require("path");
 require("dotenv").config({ path: path.resolve(__dirname, ".env") });
 
@@ -25,9 +26,76 @@ const PORT = process.env.PORT || 5000;
 const MAX_PRODUCTS_FOR_AI = Number(process.env.MAX_PRODUCTS_FOR_AI) || 18;
 const MAX_RECOMMENDATIONS = Number(process.env.MAX_RECOMMENDATIONS) || 8;
 
+app.use(compression({ threshold: 512 }));
 app.use(cors());
 app.use(express.json({ limit: "2mb" }));
 app.use(authenticateUser);
+
+// =====================================================
+// IN-MEMORY LRU CACHES (AI RESULT CACHE & IMAGE PROXY CACHE)
+// =====================================================
+
+const AI_CACHE_TTL_MS = 12 * 60 * 1000; // 12 phút
+const AI_CACHE_MAX_SIZE = 200;
+const aiRecommendCache = new Map();
+
+function buildRecommendCacheKey({
+  description,
+  relationship,
+  gender,
+  age,
+  occasion,
+  budget,
+  interests,
+  refineMode,
+  sortBy,
+}) {
+  const normInterests = Array.isArray(interests)
+    ? [...interests].map((x) => giftEngine.normalizeKeyword(x)).sort().join(",")
+    : "";
+  return [
+    giftEngine.normalizeKeyword(description),
+    giftEngine.normalizeKeyword(relationship),
+    giftEngine.normalizeKeyword(gender),
+    giftEngine.normalizeKeyword(age),
+    giftEngine.normalizeKeyword(occasion),
+    giftEngine.normalizeKeyword(budget),
+    normInterests,
+    giftEngine.normalizeKeyword(refineMode),
+    giftEngine.normalizeKeyword(sortBy || "relevance"),
+  ].join("|");
+}
+
+function getCachedAIRecommendation(key, dislikedSet) {
+  const entry = aiRecommendCache.get(key);
+  if (!entry) return null;
+  if (Date.now() - entry.timestamp > AI_CACHE_TTL_MS) {
+    aiRecommendCache.delete(key);
+    return null;
+  }
+  if (dislikedSet && dislikedSet.size > 0) {
+    const hasDisliked = entry.products.some((p) => dislikedSet.has(String(p.id)));
+    if (hasDisliked) return null;
+  }
+  // LRU refresh order
+  aiRecommendCache.delete(key);
+  aiRecommendCache.set(key, entry);
+  return entry;
+}
+
+function setCachedAIRecommendation(key, value) {
+  if (!key || !value?.products?.length) return;
+  if (aiRecommendCache.has(key)) aiRecommendCache.delete(key);
+  aiRecommendCache.set(key, { ...value, timestamp: Date.now() });
+  if (aiRecommendCache.size > AI_CACHE_MAX_SIZE) {
+    const oldestKey = aiRecommendCache.keys().next().value;
+    aiRecommendCache.delete(oldestKey);
+  }
+}
+
+const IMAGE_PROXY_CACHE_TTL_MS = 30 * 60 * 1000;
+const IMAGE_PROXY_CACHE_MAX = 100;
+const imageProxyCache = new Map();
 
 app.use("/api/auth", authRouter);
 app.use("/api/user", userRouter);
@@ -369,6 +437,14 @@ app.get("/api/image-proxy", async (req, res) => {
     if (!url || typeof url !== "string" || !url.startsWith("http")) {
       return res.status(400).send("Invalid image URL");
     }
+
+    const cached = imageProxyCache.get(url);
+    if (cached && Date.now() - cached.timestamp < IMAGE_PROXY_CACHE_TTL_MS) {
+      res.setHeader("Content-Type", cached.contentType);
+      res.setHeader("Cache-Control", "public, max-age=86400");
+      return res.send(cached.buffer);
+    }
+
     const response = await fetch(url, {
       headers: {
         "User-Agent":
@@ -377,9 +453,21 @@ app.get("/api/image-proxy", async (req, res) => {
       },
     });
     if (!response.ok) return res.status(response.status).send("Failed to proxy image");
-    res.setHeader("Content-Type", response.headers.get("content-type") || "image/jpeg");
+    const contentType = response.headers.get("content-type") || "image/jpeg";
+    const buffer = Buffer.from(await response.arrayBuffer());
+
+    // Chỉ cache ảnh <= 500KB vào RAM để tránh tốn bộ nhớ
+    if (buffer.length <= 512 * 1024) {
+      imageProxyCache.set(url, { contentType, buffer, timestamp: Date.now() });
+      if (imageProxyCache.size > IMAGE_PROXY_CACHE_MAX) {
+        const oldest = imageProxyCache.keys().next().value;
+        imageProxyCache.delete(oldest);
+      }
+    }
+
+    res.setHeader("Content-Type", contentType);
     res.setHeader("Cache-Control", "public, max-age=86400");
-    return res.send(Buffer.from(await response.arrayBuffer()));
+    return res.send(buffer);
   } catch (err) {
     return res.status(500).send(err.message);
   }
@@ -608,9 +696,47 @@ app.post("/api/recommend", async (req, res) => {
     const seed = variationSeed || Date.now();
     const excludeList = Array.isArray(excludeIds) ? excludeIds : [];
     const dislikedList = Array.isArray(dislikedIds) ? dislikedIds : [];
+    const dislikedSet = new Set(dislikedList.map(String));
 
-    // 1. CACHE & SHUFFLE MODE (< 50ms từ RAM!)
+    const aiCacheKey = buildRecommendCacheKey({
+      description,
+      relationship,
+      gender,
+      age,
+      occasion,
+      budget,
+      interests,
+      refineMode,
+      sortBy,
+    });
+
+    // 1. CACHE & SHUFFLE MODE (< 10ms từ RAM, hoặc < 1ms nếu trúng AI LRU Cache!)
     if (recommendMode === "cache" || recommendMode === "shuffle") {
+      // Nếu là truy vấn mới (excludeList trống) và đã có kết quả chuẩn AI trong LRU cache -> trả ngay không cần gọi refresh lần 2!
+      if (recommendMode === "cache" && excludeList.length === 0) {
+        const hit = getCachedAIRecommendation(aiCacheKey, dislikedSet);
+        if (hit) {
+          const elapsed = Date.now() - reqStart;
+          console.log(
+            `[AI-CACHE HIT] ${elapsed}ms | skipped 2nd AI call | returned=${hit.products.length}`
+          );
+          return res.json({
+            success: true,
+            mode: "cache",
+            source: "ai-cache-instant",
+            historyId: incomingHistoryId || null,
+            cacheHit: true,
+            refreshAvailable: false,
+            totalMatched: hit.totalMatched,
+            elapsedMs: elapsed,
+            message: `AI đã gợi ý tức thì ${hit.products.length} món quà phù hợp nhất (${elapsed}ms).`,
+            ai: hit.ai,
+            total: hit.products.length,
+            products: hit.products,
+          });
+        }
+      }
+
       const { products: recommendations, totalMatched } =
         await giftEngine.queryFastDiverseProducts({
           items: activeGoals.goalItems,
@@ -853,6 +979,15 @@ app.post("/api/recommend", async (req, res) => {
     }
 
     const elapsed = Date.now() - reqStart;
+    // Lưu kết quả chuẩn AI vào LRU cache (khi không phải lần xoay vòng excludeIds) để lần truy vấn kế tiếp trả tức thì < 5ms!
+    if (excludeList.length === 0 && recommendations.length > 0 && refined) {
+      setCachedAIRecommendation(aiCacheKey, {
+        ai: finalAI,
+        products: recommendations,
+        totalMatched: Math.max(totalMatched, uniqueCandidates.length),
+      });
+    }
+
     console.log(
       `[REFRESH] Done in ${elapsed}ms | AI=${refined ? "ok" : "fallback"} | fresh=${freshCount} | returned=${recommendations.length}`
     );

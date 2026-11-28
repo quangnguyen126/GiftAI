@@ -496,6 +496,11 @@ function App() {
 
       setLoading(false);
 
+      // Nếu backend đã trả kết quả chuẩn AI từ LRU Cache (refreshAvailable === false) -> KHÔNG cần gọi request thứ 2!
+      if (cacheData.refreshAvailable === false && cachedProducts.length > 0) {
+        return;
+      }
+
       // =================================================
       // BƯỚC 2: REFRESH (1 LẦN GỌI AI DUY NHẤT ĐỂ TINH CHỈNH & VIẾT LÝ DO)
       // =================================================
