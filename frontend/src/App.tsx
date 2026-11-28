@@ -26,7 +26,6 @@ const AuthModal = lazy(() => import("./AuthModal"));
 const UserHistoryModal = lazy(() => import("./UserHistoryModal"));
 const UserFavoritesModal = lazy(() => import("./UserFavoritesModal"));
 const AdminDashboard = lazy(() => import("./AdminDashboard"));
-const GiftCompareModal = lazy(() => import("./GiftCompareModal"));
 const RemindersModal = lazy(() => import("./RemindersModal"));
 
 interface RecommendResponse {
@@ -74,19 +73,9 @@ function App() {
   const [totalMatched, setTotalMatched] = useState(0);
   const [shuffling, setShuffling] = useState(false);
 
-  // Tinh chỉnh 1 chạm, sắp xếp, Dislike, So sánh AI, Sổ nhắc lịch
+  // Tinh chỉnh 1 chạm, sắp xếp, Sổ nhắc lịch
   const [refineMode, setRefineMode] = useState<"" | "cheaper" | "premium" | "practical" | "giftbox">("");
   const [sortBy, setSortBy] = useState<"relevance" | "price_asc" | "price_desc">("relevance");
-  const [dislikedIds, setDislikedIds] = useState<string[]>(() => {
-    try {
-      const saved = localStorage.getItem("giftfinder_disliked_ids");
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-  const [compareProducts, setCompareProducts] = useState<Product[]>([]);
-  const [compareModalOpen, setCompareModalOpen] = useState(false);
   const [remindersModalOpen, setRemindersModalOpen] = useState(false);
   const [reminders, setReminders] = useState<GiftReminder[]>(() => loadLocalReminders());
 
@@ -430,7 +419,6 @@ function App() {
           ...requestBody,
           mode: "cache",
           excludeIds: prevShownIds,
-          dislikedIds,
           refineMode: customRefineMode,
           sortBy: customSortBy,
           variationSeed,
@@ -519,7 +507,6 @@ function App() {
             searchQueries: cacheData.ai?.searchQueries || undefined,
             historyId: cacheData.historyId || lastHistoryId || undefined,
             excludeIds: prevShownIds,
-            dislikedIds,
             refineMode: customRefineMode,
             sortBy: customSortBy,
             variationSeed,
@@ -630,7 +617,6 @@ function App() {
           ...payload,
           mode: "shuffle",
           excludeIds: alreadyShown,
-          dislikedIds,
           refineMode,
           sortBy,
           variationSeed: Date.now(),
@@ -699,30 +685,6 @@ function App() {
         copy.sort((a, b) => (b.score || 0) - (a.score || 0));
       }
       return copy;
-    });
-  };
-
-  // Bấm "👎 Không hợp" -> ẩn ngay và không gợi ý lại
-  const handleDislikeProduct = (productId: string) => {
-    const pid = String(productId);
-    setDislikedIds((prev) => {
-      const next = Array.from(new Set([...prev, pid])).slice(-120);
-      try {
-        localStorage.setItem("giftfinder_disliked_ids", JSON.stringify(next));
-      } catch {}
-      return next;
-    });
-    setProducts((prev) => prev.filter((p) => String(p.id) !== pid));
-    setCompareProducts((prev) => prev.filter((p) => String(p.id) !== pid));
-  };
-
-  // Chọn/bỏ chọn sản phẩm để so sánh bằng AI (tối đa 3 món)
-  const toggleCompareProduct = (product: Product) => {
-    setCompareProducts((prev) => {
-      const exists = prev.some((p) => String(p.id) === String(product.id));
-      if (exists) return prev.filter((p) => String(p.id) !== String(product.id));
-      if (prev.length >= 3) return [...prev.slice(1), product];
-      return [...prev, product];
     });
   };
 
@@ -1946,53 +1908,6 @@ function App() {
                         >
                           🎁 Đóng gói Hộp Kỷ Niệm (Mới)
                         </button>
-
-                        {/* Nút So sánh bằng AI + Không hợp (Feedback Loop) */}
-                        <div style={{ display: "flex", gap: "8px", marginTop: "2px" }}>
-                          <button
-                            type="button"
-                            onClick={() => toggleCompareProduct(product)}
-                            style={{
-                              flex: 1,
-                              padding: "8px 10px",
-                              borderRadius: "10px",
-                              border: compareProducts.some((p) => String(p.id) === String(product.id))
-                                ? "1.5px solid #2563eb"
-                                : "1px solid #e2e8f0",
-                              background: compareProducts.some((p) => String(p.id) === String(product.id))
-                                ? "#eff6ff"
-                                : "#f8fafc",
-                              color: compareProducts.some((p) => String(p.id) === String(product.id))
-                                ? "#1d4ed8"
-                                : "#475569",
-                              fontSize: "12px",
-                              fontWeight: 600,
-                              cursor: "pointer",
-                            }}
-                          >
-                            {compareProducts.some((p) => String(p.id) === String(product.id))
-                              ? "✓ Đã chọn so sánh"
-                              : "⚖️ So sánh"}
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => handleDislikeProduct(product.id)}
-                            title="Ẩn món quà này và tránh gợi ý lại"
-                            style={{
-                              padding: "8px 12px",
-                              borderRadius: "10px",
-                              border: "1px solid #e2e8f0",
-                              background: "#f8fafc",
-                              color: "#64748b",
-                              fontSize: "12px",
-                              fontWeight: 600,
-                              cursor: "pointer",
-                            }}
-                          >
-                            👎 Không hợp
-                          </button>
-                        </div>
                       </div>
                     </div>
                   </div>
@@ -2087,65 +2002,6 @@ function App() {
         </div>
       </footer>
 
-      {/* ================= FLOATING COMPARE BAR ================= */}
-
-      {compareProducts.length > 0 && (
-        <div
-          style={{
-            position: "fixed",
-            bottom: "18px",
-            left: "50%",
-            transform: "translateX(-50%)",
-            zIndex: 9000,
-            background: "#0f172a",
-            color: "#ffffff",
-            padding: "10px 18px",
-            borderRadius: "999px",
-            boxShadow: "0 14px 36px rgba(15, 23, 42, 0.35)",
-            display: "flex",
-            alignItems: "center",
-            gap: "12px",
-            maxWidth: "94vw",
-            flexWrap: "wrap",
-            justifyContent: "center",
-          }}
-        >
-          <span style={{ fontSize: "13px", fontWeight: 600 }}>
-            ⚖️ Đã chọn {compareProducts.length}/3 món quà
-          </span>
-          <button
-            type="button"
-            disabled={compareProducts.length < 2}
-            onClick={() => setCompareModalOpen(true)}
-            style={{
-              background: compareProducts.length >= 2 ? "linear-gradient(135deg, #ff4f70, #ff7a59)" : "#475569",
-              color: "#fff",
-              border: "none",
-              borderRadius: "999px",
-              padding: "7px 16px",
-              fontSize: "13px",
-              fontWeight: 700,
-              cursor: compareProducts.length >= 2 ? "pointer" : "not-allowed",
-            }}
-          >
-            {compareProducts.length >= 2 ? "So sánh bằng AI ngay →" : "Chọn thêm 1 món nữa"}
-          </button>
-          <button
-            type="button"
-            onClick={() => setCompareProducts([])}
-            style={{
-              background: "transparent",
-              color: "#cbd5e1",
-              border: "none",
-              fontSize: "13px",
-              cursor: "pointer",
-            }}
-          >
-            ✕ Bỏ chọn
-          </button>
-        </div>
-      )}
-
       {/* ================= LAZY MODALS (CHỈ TẢI KHI MỞ) ================= */}
 
       <Suspense fallback={null}>
@@ -2214,26 +2070,6 @@ function App() {
               setSelectedProductForBox(null);
               setMemoryBoxModalOpen(true);
             }}
-          />
-        )}
-
-        {compareModalOpen && (
-          <GiftCompareModal
-            isOpen={compareModalOpen}
-            onClose={() => setCompareModalOpen(false)}
-            products={compareProducts}
-            context={{
-              description: search,
-              relationship,
-              gender,
-              age,
-              occasion,
-              budget,
-            }}
-            onRemoveProduct={(id) =>
-              setCompareProducts((prev) => prev.filter((p) => String(p.id) !== String(id)))
-            }
-            onTrackClick={trackProductClick}
           />
         )}
 

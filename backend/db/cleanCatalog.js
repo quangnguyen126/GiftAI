@@ -56,6 +56,9 @@ const SPECIALTY_PLATFORMS = new Set([
   "thienlong",
   "thegioitihon",
   "craftandmore",
+  "chipchipshop",
+  "hamsterkingdom",
+  "aralepet",
 ]);
 
 async function cleanCatalog() {

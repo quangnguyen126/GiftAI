@@ -208,6 +208,20 @@ function getProductSubType(nameNorm, categoryNorm) {
   if (nameNorm.includes("bảng vẽ") || nameNorm.includes("bàn vẽ")) return "bang_ve";
   if (nameNorm.includes("hộp bút") || nameNorm.includes("hộp đựng bút") || nameNorm.includes("bóp viết")) return "hop_but";
   if (nameNorm.includes("kẹp tóc") || nameNorm.includes("cột tóc") || nameNorm.includes("bờm tóc") || nameNorm.includes("cài tóc")) return "kep_toc";
+  if (nameNorm.includes("trụ cào móng") || nameNorm.includes("bàn cào móng") || nameNorm.includes("cào móng")) return "cao_mong_meo";
+  if (nameNorm.includes("bể cá") || nameNorm.includes("hồ cá")) return "be_ca_mini";
+  if (nameNorm.includes("hamster") && (nameNorm.includes("wheel") || nameNorm.includes("bánh xe") || nameNorm.includes("vòng xoay") || nameNorm.includes("đĩa chạy"))) return "hamster_wheel";
+  if (nameNorm.includes("hamster") && (nameNorm.includes("lồng") || nameNorm.includes("chuồng") || nameNorm.includes("nhà ") || nameNorm.includes("biệt thự"))) return "hamster_house";
+  if (nameNorm.includes("hamster") && (nameNorm.includes("cầu trượt") || nameNorm.includes("xích đu") || nameNorm.includes("bập bênh") || nameNorm.includes("đồ chơi") || nameNorm.includes("ống chui"))) return "hamster_toy";
+  if (nameNorm.includes("đèn ngủ") || nameNorm.includes("đèn led") || nameNorm.includes("đèn bàn")) return "den_ngu";
+  if (nameNorm.includes("móc khóa") || nameNorm.includes("móc khoá") || nameNorm.includes("keychain")) return "moc_khoa";
+  if (nameNorm.includes("túi tote") || nameNorm.includes("túi vải")) return "tui_tote";
+  if (nameNorm.includes("cốc sứ") || nameNorm.includes("ly sứ") || nameNorm.includes("ca sứ")) return "coc_su";
+  if (nameNorm.includes("balo phi hành gia") || nameNorm.includes("túi vận chuyển")) return "balo_pet";
+  if (nameNorm.includes("bát ăn") || nameNorm.includes("chén ăn")) return "bat_an_pet";
+  if ((nameNorm.includes("nệm") || nameNorm.includes("ổ nằm") || nameNorm.includes("nhà cho mèo") || nameNorm.includes("nhà cho chó") || nameNorm.includes("nhà cây")) && (nameNorm.includes("mèo") || nameNorm.includes("chó") || nameNorm.includes("thú cưng"))) return "nha_nem_pet";
+  if ((nameNorm.includes("đồ chơi") || nameNorm.includes("cần câu mèo") || nameNorm.includes("catnip")) && (nameNorm.includes("mèo") || nameNorm.includes("chó") || nameNorm.includes("thú cưng"))) return "do_choi_pet";
+  if (nameNorm.includes("gối ôm")) return "goi_om";
   if (nameNorm.includes("balo") || nameNorm.includes("cặp sách")) return "balo";
   if (nameNorm.includes("đồng hồ")) return "dong_ho";
   if (nameNorm.includes("gấu bông") || nameNorm.includes("thú nhồi bông") || nameNorm.includes("thú bông") || nameNorm.includes("capybara")) return "gau_bong";
@@ -224,7 +238,7 @@ function getProductSubType(nameNorm, categoryNorm) {
   if (nameNorm.includes("thắt lưng") || nameNorm.includes("dây nịt")) return "that_lung";
   if (nameNorm.includes("tai nghe")) return "tai_nghe";
   if (nameNorm.includes("bàn phím")) return "ban_phim";
-  if (nameNorm.includes("chuột")) return "chuot";
+  if (nameNorm.includes("chuột") && !nameNorm.includes("hamster") && !nameNorm.includes("chuột lang")) return "chuot";
   if (nameNorm.includes("máy massage") || nameNorm.includes("gối massage") || nameNorm.includes("đai massage")) return "massage";
   if (nameNorm.includes("bồn ngâm chân") || nameNorm.includes("chậu ngâm chân")) return "ngam_chan";
   if (nameNorm.includes("huyết áp")) return "huyet_ap";
@@ -716,18 +730,105 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
     };
   }
 
-  // 3.8. Nhóm Thú Cưng & Pet Lovers (Đồ dễ thương hình mèo/chó, bát ăn & đồ chơi thú cưng)
+  // 3.8. Nhóm Thú Cưng & Pet Lovers (Đồ chơi/phụ kiện mèo, chó, hamster, cá cảnh & quà decor hình thú đa loài)
+  const isPlushTitle =
+    n.includes("gấu bông") ||
+    n.includes("thú nhồi bông") ||
+    n.includes("thú bông");
+  const cleanForAnimalTitle = n.replace(
+    /chăm\s*sóc|báo\s*cáo|quảng\s*cáo|cảnh\s*cáo|kèm\s*theo|mang\s*theo|theo\s*tiêu\s*chuẩn|1\s*thỏi|mèo\s*nổ|mèo\s*thần\s*tài/g,
+    " "
+  );
+  const hasAnimalThemeInTitle =
+    cleanForAnimalTitle.includes("hình mèo") ||
+    cleanForAnimalTitle.includes("tai mèo") ||
+    cleanForAnimalTitle.includes("mèo con") ||
+    cleanForAnimalTitle.includes("mèo xám") ||
+    cleanForAnimalTitle.includes("mèo trắng") ||
+    cleanForAnimalTitle.includes("mèo đen") ||
+    cleanForAnimalTitle.includes("mèo vàng") ||
+    cleanForAnimalTitle.includes("mèo hoàng thượng") ||
+    cleanForAnimalTitle.includes("kitty") ||
+    cleanForAnimalTitle.includes("corgi") ||
+    cleanForAnimalTitle.includes("shiba") ||
+    cleanForAnimalTitle.includes("husky") ||
+    cleanForAnimalTitle.includes("poodle") ||
+    cleanForAnimalTitle.includes("hamster") ||
+    cleanForAnimalTitle.includes("chuột lang") ||
+    cleanForAnimalTitle.includes("bọ ú") ||
+    cleanForAnimalTitle.includes("capybara") ||
+    cleanForAnimalTitle.includes("gấu trúc") ||
+    cleanForAnimalTitle.includes("panda") ||
+    cleanForAnimalTitle.includes("cánh cụt") ||
+    cleanForAnimalTitle.includes("cú mèo") ||
+    cleanForAnimalTitle.includes("chim vẹt") ||
+    cleanForAnimalTitle.includes("cá mập") ||
+    cleanForAnimalTitle.includes("rùa biển") ||
+    cleanForAnimalTitle.includes("con rùa") ||
+    cleanForAnimalTitle.includes("bạch tuộc") ||
+    cleanForAnimalTitle.includes("khủng long") ||
+    cleanForAnimalTitle.includes("kỳ lân") ||
+    cleanForAnimalTitle.includes("unicorn") ||
+    cleanForAnimalTitle.includes("thú cưng") ||
+    hasWholeWord(cleanForAnimalTitle, "mèo") ||
+    hasWholeWord(cleanForAnimalTitle, "chó") ||
+    hasWholeWord(cleanForAnimalTitle, "cún") ||
+    hasWholeWord(cleanForAnimalTitle, "vịt") ||
+    hasWholeWord(cleanForAnimalTitle, "gà") ||
+    hasWholeWord(cleanForAnimalTitle, "thỏ") ||
+    hasWholeWord(cleanForAnimalTitle, "heo") ||
+    hasWholeWord(cleanForAnimalTitle, "lợn");
   if (
-    ((n.includes("bát ăn") || n.includes("chén ăn") || n.includes("đồ chơi")) &&
-      (n.includes("chó") || n.includes("mèo") || n.includes("thú cưng"))) ||
-    ((n.includes("đèn ngủ") || n.includes("cốc sứ") || n.includes("ly sứ") || n.includes("gối ôm")) &&
-      (n.includes("hình mèo") || n.includes("tai mèo") || n.includes("mèo hoàng thượng") || n.includes("corgi"))) ||
-    existingCategory === "Thú Cưng & Pet Lovers"
+    !isPlushTitle &&
+    !n.includes("mèo thần tài") &&
+    !n.includes("mèo nổ") &&
+    (n.includes("hamster") ||
+      n.includes("chuột lang") ||
+      n.includes("bọ ú") ||
+      n.includes("trụ cào móng") ||
+      n.includes("bàn cào móng") ||
+      n.includes("cào móng") ||
+      n.includes("cần câu mèo") ||
+      n.includes("catnip") ||
+      n.includes("nhà cho mèo") ||
+      n.includes("nhà cho chó") ||
+      n.includes("nệm cho chó") ||
+      n.includes("nệm cho mèo") ||
+      n.includes("ổ nằm cho") ||
+      n.includes("balo phi hành gia") ||
+      n.includes("bể cá mini") ||
+      n.includes("hồ cá mini") ||
+      n.includes("bể cá để bàn") ||
+      n.includes("hồ cá để bàn") ||
+      n.includes("bể cá thủy sinh") ||
+      ((n.includes("bát ăn") ||
+        n.includes("chén ăn") ||
+        n.includes("đồ chơi") ||
+        n.includes("vòng cổ") ||
+        n.includes("yếm") ||
+        n.includes("nhà cây") ||
+        n.includes("lồng")) &&
+        (hasWholeWord(n, "chó") ||
+          hasWholeWord(n, "mèo") ||
+          n.includes("thú cưng") ||
+          hasWholeWord(n, "cún"))) ||
+      ((n.includes("đèn ngủ") ||
+        n.includes("cốc sứ") ||
+        n.includes("ly sứ") ||
+        n.includes("túi tote") ||
+        n.includes("túi vải") ||
+        n.includes("móc khóa") ||
+        n.includes("móc khoá") ||
+        n.includes("bình nước") ||
+        n.includes("gối ôm") ||
+        n.includes("gối cổ")) &&
+        hasAnimalThemeInTitle) ||
+      existingCategory === "Thú Cưng & Pet Lovers")
   ) {
     return {
       valid: true,
       category: "Thú Cưng & Pet Lovers",
-      tags: "thú cưng pet yêu mèo yêu chó corgi bát ăn chó mèo đèn ngủ mèo cốc sứ mèo gối ôm mèo",
+      tags: "thú cưng pet yêu mèo yêu chó corgi shiba hamster vịt gà thỏ capybara gấu trúc panda heo cánh cụt cú mèo bể cá mini đèn ngủ hình thú cốc sứ hình thú móc khóa túi tote",
     };
   }
 
@@ -962,6 +1063,7 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
   // 6. Nhóm Đồ Chơi & Mô Hình (LEGO, xếp hình, xe điều khiển, robot, khủng long, gundam, anime, blindbox)
   if (
     !isHalloweenItem &&
+    !isPlushTitle &&
     (n.includes("đồ chơi") ||
       n.includes("lego") ||
       n.includes("xếp hình") ||
@@ -996,9 +1098,14 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
   // 7. Gấu bông & Thú nhồi bông (Ưu tiên trước Halloween trừ khi có chữ halloween/bí ngô)
   if (
     !isHalloweenItem &&
-    (n.includes("gấu bông") ||
-      n.includes("thú nhồi bông") ||
-      n.includes("thú bông") ||
+    (isPlushTitle ||
+      n.includes("gấu trúc bông") ||
+      n.includes("thỏ bông") ||
+      n.includes("vịt bông") ||
+      n.includes("gà bông") ||
+      n.includes("mèo bông") ||
+      n.includes("chó bông") ||
+      n.includes("heo bông") ||
       n.includes("capybara") ||
       n.includes("gối ôm") ||
       n.includes("kuromi") ||
@@ -1006,12 +1113,14 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
       n.includes("melody") ||
       n.includes("kỳ lân") ||
       n.includes("unicorn") ||
-      n.includes("stitch"))
+      n.includes("stitch") ||
+      n.includes("shiba") ||
+      n.includes("corgi"))
   ) {
     return {
       valid: true,
       category: "Gấu Bông & Quà Cute",
-      tags: "gấu bông thú nhồi bông capybara kuromi unicorn dễ thương bé gái em gái bạn gái sinh nhật 1/6",
+      tags: "gấu bông thú nhồi bông mèo chó corgi shiba hamster vịt gà thỏ capybara gấu trúc panda heo cánh cụt cú mèo khủng long cá mập dễ thương bé gái em gái bạn gái sinh nhật 1/6",
     };
   }
 
@@ -2789,6 +2898,8 @@ const INTEREST_PROFILES = {
   pets: {
     triggers: [
       "thú cưng",
+      "nuôi thú",
+      "động vật",
       "nuôi mèo",
       "nuôi chó",
       "yêu mèo",
@@ -2797,20 +2908,61 @@ const INTEREST_PROFILES = {
       "thích chó",
       "con sen",
       "corgi",
+      "shiba",
+      "husky",
+      "poodle",
+      "hamster",
+      "chuột hamster",
+      "chuột lang",
+      "bọ ú",
+      "nuôi cá",
+      "cá cảnh",
+      "bể cá",
+      "thủy sinh",
       "pet lover",
       "chó mèo",
     ],
-    wordTriggers: ["mèo", "chó", "pet"],
+    wordTriggers: ["mèo", "chó", "cún", "pet"],
     categories: ["Thú Cưng & Pet Lovers", "Gấu Bông & Quà Cute"],
     items: [
-      "đèn ngủ hình mèo silicon cảm ứng",
-      "cốc sứ hình mèo nắp tai mèo",
-      "gối ôm hình mèo chó corgi",
-      "bát ăn gốm sứ chống gù cho chó mèo",
-      "đồ chơi thông minh cho mèo chó",
+      "đèn ngủ hình thú silicon cảm ứng",
+      "cốc sứ hình thú dễ thương",
+      "gấu bông thú cưng mềm mịn",
+      "gối ôm hình thú dễ thương",
+      "phụ kiện đồ chơi thú cưng",
     ],
-    unblockWords: ["mèo", "chó", "corgi", "thú cưng", "gối ôm", "gấu bông", "đồ chơi", "đèn ngủ", "cốc sứ"],
-    label: "Yêu thú cưng",
+    unblockWords: [
+      "mèo",
+      "chó",
+      "corgi",
+      "shiba",
+      "hamster",
+      "vịt",
+      "gà",
+      "thỏ",
+      "capybara",
+      "gấu trúc",
+      "panda",
+      "heo",
+      "cánh cụt",
+      "cú mèo",
+      "vẹt",
+      "bể cá",
+      "cá mập",
+      "rùa",
+      "bạch tuộc",
+      "khủng long",
+      "thú cưng",
+      "gối ôm",
+      "gấu bông",
+      "đồ chơi",
+      "đèn ngủ",
+      "cốc sứ",
+      "móc khóa",
+      "túi tote",
+      "mô hình",
+    ],
+    label: "Yêu thú cưng & Động vật",
   },
   camping: {
     triggers: [
@@ -3071,8 +3223,382 @@ const INTEREST_PROFILES = {
   },
 };
 
+const ANIMAL_SPECIES_PROFILES = {
+  cat: {
+    label: "Yêu mèo",
+    triggers: [
+      "nuôi mèo", "yêu mèo", "thích mèo", "mê mèo", "con sen", "mèo con",
+      "mèo anh", "mèo mướp", "hình mèo", "tai mèo", "mèo hoàng thượng",
+      "kitty", "hello kitty", "doraemon",
+    ],
+    wordTriggers: ["mèo", "cat"],
+    matchTerms: [
+      "mèo", "kitty", "doraemon", "cào móng", "catnip", "cỏ bạc hà",
+      "cần câu mèo", "hoàng thượng", "meow",
+    ],
+    matchWholeWords: ["mèo", "cat"],
+    excludeTerms: [
+      "cho chó", "chó cưng", "corgi", "shiba", "husky", "poodle", "alaska",
+      "golden", "pug", "cún", "hamster", "chuột lang", "bọ ú", "bể cá",
+      "hồ cá", "khủng long", "cá mập", "mèo nổ", "cú mèo",
+    ],
+    softPenaltyTerms: ["chó mèo", "chó và mèo", "chó, mèo", "chó/mèo"],
+    items: [
+      "gấu bông mèo dễ thương",
+      "đèn ngủ hình mèo silicon",
+      "cốc sứ hình mèo nắp tai mèo",
+      "móc khóa hình mèo dễ thương",
+      "túi tote hình mèo",
+      "trụ cào móng đồ chơi cho mèo",
+      "gối ôm hình mèo hoàng thượng",
+    ],
+  },
+  dog: {
+    label: "Yêu chó",
+    triggers: [
+      "nuôi chó", "yêu chó", "thích chó", "mê chó", "chó cưng", "cún cưng",
+      "hình chó", "corgi", "shiba", "husky", "poodle", "alaska", "pomeranian",
+      "phốc sóc", "golden", "samoyed", "cậu vàng", "pug", "snoopy",
+    ],
+    wordTriggers: ["chó", "cún", "dog"],
+    matchTerms: [
+      "corgi", "shiba", "husky", "poodle", "alaska", "pug", "golden", "samoyed",
+      "cún", "cậu vàng", "chó bông", "cho chó", "chó cưng", "hình chó",
+      "gấu bông chó", "gối ôm chó", "snoopy", "pompompurin", "cinnamoroll",
+    ],
+    matchWholeWords: ["chó", "cún", "dog", "puppy"],
+    excludeTerms: [
+      "cho mèo", "cào móng", "cần câu mèo", "catnip", "hamster", "chuột lang",
+      "bọ ú", "bể cá", "hồ cá", "kitty", "doraemon", "mèo hoàng thượng", "mèo bông",
+    ],
+    softPenaltyTerms: ["chó mèo", "chó và mèo", "chó, mèo", "chó/mèo"],
+    items: [
+      "gấu bông chó corgi shiba",
+      "gấu bông chó husky poodle",
+      "đèn ngủ hình chó dễ thương",
+      "cốc sứ hình chó corgi shiba",
+      "đồ chơi cho chó cưng",
+    ],
+  },
+  hamster: {
+    label: "Chuột Hamster & Thú nhỏ",
+    triggers: [
+      "hamster", "chuột hamster", "chuột bạch", "chuột lang", "bọ ú",
+      "nhím kiểng", "sóc bay", "guinea pig",
+    ],
+    wordTriggers: [],
+    matchTerms: [
+      "hamster", "chuột hamster", "chuột lang", "bọ ú", "nhím kiểng",
+      "sóc bay", "guinea pig", "gấu bông chuột", "chuột bông", "wheel chạy",
+      "bánh xe chạy",
+    ],
+    matchWholeWords: ["hamster"],
+    excludeTerms: [
+      "chuột gaming", "chuột không dây", "chuột máy tính", "chuột bluetooth",
+      "chuột quang", "chuột có dây", "chuột công thái học", "lót chuột",
+      "gaming mouse", "wireless mouse", "cho chó", "cho mèo", "cào móng",
+      "bể cá", "hồ cá",
+    ],
+    items: [
+      "gấu bông chuột hamster dễ thương",
+      "nhà gỗ lồng nuôi chuột hamster",
+      "bánh xe wheel chạy cho hamster",
+      "đồ chơi cầu trượt xích đu hamster",
+    ],
+  },
+  duck: {
+    label: "Yêu vịt dễ thương",
+    triggers: [
+      "con vịt", "vịt vàng", "vịt con", "vịt bông", "vịt má hồng",
+      "thích vịt", "yêu vịt", "hình vịt", "đèn vịt", "vịt donald",
+      "vịt béo", "vịt lười", "vịt nằm",
+    ],
+    wordTriggers: ["vịt", "duck"],
+    matchTerms: ["vịt vàng", "vịt con", "con vịt", "hình vịt", "vịt lười", "vịt bông", "vịt nằm", "vịt donald", "psyduck", "vịt đội"],
+    matchWholeWords: ["vịt", "duck"],
+    excludeTerms: [
+      "thịt vịt", "trứng vịt", "cháo vịt", "lông vịt", "cầu lông", "cho chó",
+      "cho mèo", "chó mèo", "bàn cào móng", "trụ cào móng", "cào móng",
+      "hamster", "bể cá",
+    ],
+    items: [
+      "đèn ngủ hình vịt nằm silicon",
+      "gấu bông vịt vàng má hồng",
+      "cốc sứ hình vịt dễ thương",
+      "móc khóa hình vịt",
+    ],
+  },
+  chicken: {
+    label: "Yêu gà con",
+    triggers: [
+      "gà con", "con gà", "gà bông", "thích gà", "yêu gà", "hình gà",
+      "gà vàng", "gà mập", "gà trống", "gà dễ thương",
+    ],
+    wordTriggers: ["gà"],
+    matchTerms: [
+      "gà con", "gà bông", "hình gà", "con gà", "chú gà", "gà vàng",
+      "gà mập", "gà trống", "gà lười", "gà ngố",
+    ],
+    matchWholeWords: ["gà", "chick", "chicken"],
+    excludeTerms: [
+      "khô gà", "thịt gà", "chân gà", "cơm gà", "gà rán", "ức gà",
+      "cho chó", "cho mèo", "chó mèo", "bàn cào móng", "trụ cào móng",
+      "cào móng", "hamster", "bể cá",
+    ],
+    items: [
+      "gấu bông gà con dễ thương",
+      "đèn ngủ hình gà con silicon",
+      "cốc sứ hình gà dễ thương",
+      "móc khóa hình gà con",
+    ],
+  },
+  rabbit: {
+    label: "Yêu thỏ",
+    triggers: [
+      "con thỏ", "thỏ bông", "thỏ trắng", "thỏ tai dài", "nuôi thỏ",
+      "thích thỏ", "yêu thỏ", "hình thỏ", "tai thỏ", "bunny", "rabbit",
+      "miffy", "melody",
+    ],
+    wordTriggers: ["thỏ"],
+    matchTerms: ["con thỏ", "thỏ bông", "thỏ trắng", "thỏ tai dài", "thỏ con", "hình thỏ", "ly sứ thỏ", "thỏ tiểu thư", "miffy", "melody", "stella"],
+    matchWholeWords: ["thỏ", "bunny", "rabbit"],
+    excludeTerms: [
+      "thịt thỏ", "cho chó", "cho mèo", "chó mèo", "cào móng", "hamster", "bể cá",
+    ],
+    items: [
+      "gấu bông thỏ tai dài dễ thương",
+      "đèn ngủ hình thỏ silicon",
+      "cốc sứ hình thỏ dễ thương",
+      "móc khóa hình thỏ",
+    ],
+  },
+  capybara: {
+    label: "Yêu Capybara",
+    triggers: ["capybara", "chuột lang nước"],
+    wordTriggers: [],
+    matchTerms: ["capybara", "chuột lang nước"],
+    matchWholeWords: ["capybara"],
+    excludeTerms: ["cho chó", "cho mèo", "chó mèo", "hamster", "bể cá", "cào móng"],
+    items: [
+      "gấu bông capybara dễ thương",
+      "đèn ngủ capybara silicon",
+      "móc khóa capybara",
+    ],
+  },
+  panda: {
+    label: "Yêu Gấu trúc Panda",
+    triggers: ["gấu trúc", "panda"],
+    wordTriggers: [],
+    matchTerms: ["gấu trúc", "panda"],
+    matchWholeWords: ["panda"],
+    excludeTerms: ["cho chó", "cho mèo", "chó mèo", "hamster", "bể cá", "cào móng"],
+    items: [
+      "đèn ngủ gấu trúc panda silicon",
+      "gấu trúc bông panda dễ thương",
+      "móc khóa gấu trúc panda",
+    ],
+  },
+  pig: {
+    label: "Yêu Heo dễ thương",
+    triggers: [
+      "con heo", "heo hồng", "heo bông", "heo đất", "thích heo", "yêu heo",
+      "hình heo", "lợn hồng", "heo mập", "heo con", "peppa", "heo lulu",
+    ],
+    wordTriggers: ["heo", "pig"],
+    matchTerms: ["gấu bông heo", "gối ôm heo", "heo hồng", "heo bông", "heo đất", "heo lười", "con heo", "hình heo", "peppa", "heo lulu"],
+    matchWholeWords: ["heo", "lợn", "pig"],
+    excludeTerms: [
+      "thịt heo", "khô heo", "da heo", "tai heo", "heo quay", "da lợn",
+      "bánh da lợn", "bánh mì", "cho chó", "cho mèo", "chó mèo", "hamster",
+      "bể cá", "cào móng",
+    ],
+    items: [
+      "gấu bông heo hồng dễ thương",
+      "heo đất tiết kiệm dễ thương",
+      "đèn ngủ hình heo",
+    ],
+  },
+  bird: {
+    label: "Chim cánh cụt, Vẹt & Cú mèo",
+    triggers: [
+      "chim cánh cụt", "cánh cụt", "penguin", "cú mèo", "chim vẹt",
+      "nuôi chim", "yêu chim", "thích chim", "thích vẹt", "nuôi vẹt",
+      "chim sẻ", "chim bồ câu", "hồng hạc", "flamingo",
+    ],
+    wordTriggers: ["vẹt", "chim", "penguin", "owl"],
+    matchTerms: [
+      "cánh cụt", "penguin", "cú mèo", "chim vẹt", "bồ câu", "hồng hạc",
+      "flamingo", "yến phụng", "chim bông", "chú chim",
+    ],
+    matchWholeWords: ["chim", "vẹt", "owl", "penguin", "bird", "parrot"],
+    excludeTerms: [
+      "tổ yến", "yến sào", "yến chưng", "cây hồng hạc", "cho chó", "cho mèo",
+      "chó mèo", "hamster", "bể cá", "cào móng", "bowl",
+    ],
+    items: [
+      "gấu bông chim cánh cụt dễ thương",
+      "gấu bông cú mèo dễ thương",
+      "gấu bông chim vẹt",
+    ],
+  },
+  fish: {
+    label: "Cá cảnh & Thủy sinh",
+    triggers: [
+      "nuôi cá", "cá cảnh", "bể cá", "hồ cá", "thủy sinh", "thuỷ sinh",
+      "cá betta", "cá vàng", "cá koi", "thích cá cảnh", "chơi cá",
+    ],
+    wordTriggers: ["aquarium"],
+    matchTerms: [
+      "bể cá", "hồ cá", "cá cảnh", "thủy sinh", "thuỷ sinh", "betta",
+      "cá vàng", "cá koi", "aquarium",
+    ],
+    matchWholeWords: ["betta", "aquarium"],
+    excludeTerms: [
+      "cần câu", "mồi câu", "câu cá", "dầu cá", "nước mắm", "cho chó",
+      "cho mèo", "chó mèo", "hamster", "cào móng",
+    ],
+    items: [
+      "bể cá mini để bàn có đèn led",
+      "hồ cá mini thủy sinh văn phòng",
+      "bể cá betta để bàn",
+    ],
+  },
+  marine: {
+    label: "Sinh vật biển (Cá mập, Rùa, Bạch tuộc)",
+    triggers: [
+      "cá mập", "shark", "bạch tuộc", "octopus", "rùa biển", "con rùa",
+      "nuôi rùa", "thích rùa", "cá heo", "cá voi", "hải cẩu", "rái cá",
+    ],
+    wordTriggers: ["rùa", "shark"],
+    matchTerms: [
+      "cá mập", "bạch tuộc", "octopus", "rùa biển", "con rùa", "gấu bông rùa",
+      "lắp ráp rùa", "cá heo", "cá voi", "hải cẩu", "rái cá",
+    ],
+    matchWholeWords: ["rùa", "shark", "turtle", "whale", "dolphin", "otter"],
+    excludeTerms: [
+      "cần câu", "cho chó", "cho mèo", "chó mèo", "hamster", "cào móng",
+      "tai nghe", "razer", "blackshark", "thùng đá", "naturehike",
+    ],
+    items: [
+      "gấu bông cá mập dễ thương",
+      "gấu bông rùa biển dễ thương",
+      "gấu bông bạch tuộc cảm xúc",
+    ],
+  },
+  dino: {
+    label: "Yêu Khủng long",
+    triggers: ["khủng long", "dinosaur", "t-rex", "trex"],
+    wordTriggers: ["dino"],
+    matchTerms: ["khủng long", "dinosaur", "dino", "t-rex", "trex"],
+    matchWholeWords: ["dino"],
+    excludeTerms: ["cho chó", "cho mèo", "hamster", "bể cá", "cào móng"],
+    items: [
+      "gấu bông khủng long xanh dễ thương",
+      "mô hình khủng long lắp ráp",
+      "đồ chơi khủng long",
+    ],
+  },
+  woodland_fantasy: {
+    label: "Thú dễ thương (Cáo, Sóc, Kỳ lân, Cừu)",
+    triggers: [
+      "con cáo", "cáo bông", "thích cáo", "con sóc", "sóc bông", "thích sóc",
+      "kỳ lân", "unicorn", "hươu cao cổ", "koala", "cừu bông", "con cừu", "bò sữa",
+    ],
+    wordTriggers: ["cáo", "sóc", "unicorn", "koala", "cừu"],
+    matchTerms: [
+      "con cáo", "cáo bông", "hình cáo", "fox", "con sóc", "sóc bông",
+      "squirrel", "kỳ lân", "unicorn", "hươu", "koala", "cừu", "sheep",
+      "bò sữa", "stitch", "lotso",
+    ],
+    matchWholeWords: ["cáo", "sóc", "fox", "unicorn", "koala", "cừu"],
+    excludeTerms: ["cho chó", "cho mèo", "hamster", "bể cá", "cào móng"],
+    items: [
+      "gấu bông con cáo dễ thương",
+      "gấu bông con sóc dễ thương",
+      "gấu bông kỳ lân unicorn",
+    ],
+  },
+};
+
+function cleanAnimalMatchText(text) {
+  return String(text || "")
+    .replace(/chăm\s*sóc|báo\s*cáo|quảng\s*cáo|cảnh\s*cáo|mèo\s*nổ|mèo\s*thần\s*tài|câu\s*cá|khô\s*gà|thịt\s*gà|chân\s*gà|ức\s*gà|gà\s*rán|thịt\s*vịt|trứng\s*vịt|thịt\s*heo|khô\s*heo|da\s*heo|tổ\s*yến|yến\s*sào|yến\s*chưng|dầu\s*cá/g, " ");
+}
+
+function extractAnimalSpecies(fullText) {
+  const cleanedBase = cleanAnimalMatchText(fullText);
+  const matched = [];
+
+  for (const [key, prof] of Object.entries(ANIMAL_SPECIES_PROFILES)) {
+    // Tránh "cú mèo" bị nhận nhầm thành loài mèo khi người dùng nhắc đích danh "cú mèo"
+    const textForCheck =
+      key === "cat" ? cleanedBase.replace(/cú\s*mèo/g, " ") : cleanedBase;
+    const hit =
+      prof.triggers.some((t) => textForCheck.includes(t)) ||
+      (prof.wordTriggers || []).some((w) => hasWholeWord(textForCheck, w));
+    if (hit) matched.push(key);
+  }
+  return matched;
+}
+
+function evaluateAnimalSpeciesMatch(nameLower, requestedSpecies) {
+  if (!requestedSpecies || requestedSpecies.length === 0) {
+    return { matched: false, excluded: false, softPenalty: 0, matchedLabel: "" };
+  }
+  const cleanedName = cleanAnimalMatchText(nameLower);
+  const reqSet = new Set(requestedSpecies);
+
+  // Kiểm tra loại trừ TRƯỚC cho các sản phẩm dành cho loài thú KHÁC (vd: "bàn cào móng hình con gà cho mèo" khi hỏi "thích gà" hoặc "nhà sứ gấu trúc cho hamster" khi hỏi "thích gấu trúc"!)
+  for (let i = 0; i < requestedSpecies.length; i++) {
+    const key = requestedSpecies[i];
+    const prof = ANIMAL_SPECIES_PROFILES[key];
+    if (!prof || !Array.isArray(prof.excludeTerms)) continue;
+    for (let j = 0; j < prof.excludeTerms.length; j++) {
+      const ex = prof.excludeTerms[j];
+      if (!nameLower.includes(ex)) continue;
+      // Nếu người dùng yêu cầu ĐỒNG THỜI cả chó & mèo thì không loại trừ nhau
+      if (reqSet.has("cat") && (ex.includes("mèo") || ex.includes("cào móng"))) continue;
+      if (reqSet.has("dog") && (ex.includes("chó") || ex.includes("cún"))) continue;
+      if (reqSet.has("hamster") && ex.includes("hamster")) continue;
+      if (reqSet.has("fish") && (ex.includes("bể cá") || ex.includes("hồ cá"))) continue;
+      // Riêng cat/dog cho phép cụm hỗn hợp "chó mèo" (sẽ bị phạt điểm mềm bên dưới), chỉ loại trừ cứng khi đích danh "cho chó" / "cho mèo" đơn loài
+      if ((key === "cat" || key === "dog") && (ex === "cho chó" || ex === "cho mèo") && nameLower.includes("chó mèo")) {
+        continue;
+      }
+      return { matched: false, excluded: true, softPenalty: 0, matchedLabel: "" };
+    }
+  }
+
+  let matched = false;
+  let matchedLabel = "";
+  let softPenalty = 0;
+
+  for (let i = 0; i < requestedSpecies.length; i++) {
+    const key = requestedSpecies[i];
+    const prof = ANIMAL_SPECIES_PROFILES[key];
+    if (!prof) continue;
+    const checkName = key === "cat" ? cleanedName.replace(/cú\s*mèo/g, " ") : cleanedName;
+    const hit =
+      prof.matchTerms.some((t) => checkName.includes(t)) ||
+      (prof.matchWholeWords || []).some((w) => hasWholeWord(checkName, w));
+    if (hit) {
+      matched = true;
+      if (!matchedLabel) matchedLabel = prof.label;
+      if (
+        Array.isArray(prof.softPenaltyTerms) &&
+        prof.softPenaltyTerms.some((st) => nameLower.includes(st))
+      ) {
+        softPenalty = Math.max(softPenalty, 45);
+      }
+    }
+  }
+
+  return { matched, excluded: false, softPenalty, matchedLabel };
+}
+
 function extractUserInterests(fullText, recipientCode, effectiveGender) {
   const isChild = ["child_girl", "child_boy", "kids"].includes(recipientCode);
+  const requestedSpecies = extractAnimalSpecies(fullText);
   const matchedKeys = [];
   const interestCategories = new Set();
   const interestCategoriesOriginal = [];
@@ -3084,16 +3610,30 @@ function extractUserInterests(fullText, recipientCode, effectiveGender) {
     // An toàn độ tuổi: trẻ em nhỏ tuổi không mở khóa mỹ phẩm người lớn/cà phê dù có từ tương tự
     if (isChild && (key === "beauty" || key === "coffee_tea")) continue;
 
-    const textForMatch =
-      key === "gaming" ? fullText.replace(/board\s*game/g, " ") : fullText;
+    let textForMatch = fullText;
+    if (key === "gaming") {
+      textForMatch = fullText.replace(/board\s*game/g, " ");
+    } else if (key === "pets") {
+      textForMatch = cleanAnimalMatchText(fullText);
+    }
+
     const hit =
+      (key === "pets" && requestedSpecies.length > 0) ||
       prof.triggers.some((t) => textForMatch.includes(t)) ||
       (prof.wordTriggers || []).some((w) => hasWholeWord(textForMatch, w));
 
     if (!hit) continue;
 
     matchedKeys.push(key);
-    interestLabels.push(prof.label);
+    if (key === "pets" && requestedSpecies.length > 0) {
+      for (const sp of requestedSpecies) {
+        if (ANIMAL_SPECIES_PROFILES[sp]?.label) {
+          interestLabels.push(ANIMAL_SPECIES_PROFILES[sp].label);
+        }
+      }
+    } else {
+      interestLabels.push(prof.label);
+    }
 
     let cats = [...prof.categories];
     let itemsToAdd = [...prof.items];
@@ -3126,6 +3666,11 @@ function extractUserInterests(fullText, recipientCode, effectiveGender) {
       ];
     } else if (key === "science_astro" && isChild) {
       cats = ["Khoa Học & Khám Phá", "Đồ Chơi & Mô Hình", "Sách & Truyện Thiếu Nhi"];
+    } else if (key === "pets" && requestedSpecies.length > 0) {
+      itemsToAdd = requestedSpecies.flatMap((sp) => ANIMAL_SPECIES_PROFILES[sp]?.items || []);
+      if (requestedSpecies.includes("dino")) {
+        cats = ["Gấu Bông & Quà Cute", "Đồ Chơi & Mô Hình", "Thú Cưng & Pet Lovers"];
+      }
     }
 
     for (const c of cats) {
@@ -3142,6 +3687,7 @@ function extractUserInterests(fullText, recipientCode, effectiveGender) {
 
   return {
     matchedKeys,
+    requestedSpecies,
     interestCategories: Array.from(interestCategories),
     interestCategoriesOriginal: Array.from(new Set(interestCategoriesOriginal)),
     interestUnblockWords: Array.from(interestUnblockWords),
@@ -4514,6 +5060,7 @@ function detectGiftGoals({
     goalSearchQueries,
     forbiddenTerms,
     matchedInterestKeys: userInterests.matchedKeys,
+    requestedSpecies: userInterests.requestedSpecies || [],
     interestCategories: userInterests.interestCategories,
     interestUnblockWords: userInterests.interestUnblockWords,
     interestItems: userInterests.interestItems,
@@ -4806,6 +5353,7 @@ function prepareGoalsForEvaluation(goals = null, cleanItems = [], searchQueries 
     budgetHardMax,
     interestCatSet,
     hasUserInterest,
+    requestedSpecies: Array.isArray(goals?.requestedSpecies) ? goals.requestedSpecies : [],
     baseAllowLampOrGaming: Boolean(goals?.allowLampOrGaming),
     allowAdultModelsBase,
     hasExplicit,
@@ -4857,8 +5405,22 @@ function evaluateProductPrepared(row, p) {
   const kwLower = row._kwNorm || normalizeKeyword(row.search_keyword || classified.tags || "");
   const catLower = row._catNorm || normalizeKeyword(effectiveCategory);
 
+  const hasRequestedSpecies = p.requestedSpecies && p.requestedSpecies.length > 0;
+  const speciesEval = hasRequestedSpecies
+    ? evaluateAnimalSpeciesMatch(nameLower, p.requestedSpecies)
+    : { matched: false, excluded: false, softPenalty: 0, matchedLabel: "" };
+
+  if (hasRequestedSpecies) {
+    if (speciesEval.excluded) return FAIL_RESULT;
+    // Khi người dùng đã chọn rõ loài thú (vd: thích mèo / thích hamster), tuyệt đối không gợi ý đồ thú cưng loài khác trong nhóm Thú Cưng!
+    if (catLower === "thú cưng & pet lovers" && !speciesEval.matched) {
+      return FAIL_RESULT;
+    }
+  }
+
   const isInterestCategory = p.hasUserInterest && p.interestCatSet.has(catLower);
-  const allowLampOrGaming = p.baseAllowLampOrGaming || isInterestCategory;
+  const allowLampOrGaming =
+    p.baseAllowLampOrGaming || isInterestCategory || speciesEval.matched;
 
   if (!allowLampOrGaming && !p.isHalloween) {
     if (
@@ -4917,15 +5479,24 @@ function evaluateProductPrepared(row, p) {
       if (nameLower.includes(EX_BLOCKED_WORDS[i])) return FAIL_RESULT;
     }
   } else if (p.femaleBlockedCats && !isHolidayThematicCat) {
-    if (p.femaleBlockedCats.has(catLower) && !p.hasExplicit && !isInterestCategory) {
+    if (p.femaleBlockedCats.has(catLower) && !p.hasExplicit && !isInterestCategory && !speciesEval.matched) {
       return FAIL_RESULT;
     }
+    const isCuteAnimalMatch =
+      speciesEval.matched &&
+      (catLower === "gấu bông & quà cute" || catLower === "thú cưng & pet lovers");
     const bw = p.femaleBlockedWords;
     for (let i = 0; i < bw.length; i++) {
+      if (
+        isCuteAnimalMatch &&
+        (bw[i] === "cho bé" || bw[i] === "trẻ em" || bw[i] === "bé gái" || bw[i] === "bé trai")
+      ) {
+        continue;
+      }
       if (nameLower.includes(bw[i])) return FAIL_RESULT;
     }
   } else if (p.isMaleStandard && !isHolidayThematicCat) {
-    if (MALE_BLOCKED_CATS.has(catLower) && !p.hasExplicit && !isInterestCategory) {
+    if (MALE_BLOCKED_CATS.has(catLower) && !p.hasExplicit && !isInterestCategory && !speciesEval.matched) {
       return FAIL_RESULT;
     }
     const bw = p.maleBlockedWords;
@@ -5075,9 +5646,16 @@ function evaluateProductPrepared(row, p) {
     !matchedExplicit &&
     !matchedTargetItem &&
     !isInterestCategory &&
-    !isHolidayThematicCat
+    !isHolidayThematicCat &&
+    !speciesEval.matched
   ) {
     return FAIL_RESULT;
+  }
+
+  if (speciesEval.matched) {
+    relevance += 115 - speciesEval.softPenalty;
+  } else if (hasRequestedSpecies) {
+    relevance -= 65;
   }
 
   if (isInterestCategory) relevance += 55;
@@ -5137,8 +5715,9 @@ function evaluateProductPrepared(row, p) {
     Math.max(78, Math.round(76 + Math.min(22, (relevance - 60) * 0.2)))
   );
 
-  const reasonText =
-    effectiveCategory && effectiveCategory !== "Product"
+  const reasonText = speciesEval.matched
+    ? `Món quà chủ đề "${speciesEval.matchedLabel}" thuộc nhóm "${effectiveCategory}", rất hợp để ${p.contextPhrase}.`
+    : effectiveCategory && effectiveCategory !== "Product"
       ? `Món quà thuộc nhóm "${effectiveCategory}" nổi bật, rất hợp để ${p.contextPhrase}.`
       : `Lựa chọn quà tặng ý nghĩa, phù hợp để ${p.contextPhrase}.`;
 
@@ -5152,6 +5731,7 @@ function evaluateProductPrepared(row, p) {
     effectiveCategory,
     reasonText,
     matchedExplicit,
+    matchesSpecies: speciesEval.matched,
   };
 }
 
@@ -5355,6 +5935,7 @@ async function queryFastDiverseProducts({
       category: evalRes.effectiveCategory,
       subType: row._subType,
       titleSig: row._titleSig,
+      matchesSpecies: Boolean(evalRes.matchesSpecies),
     };
 
     if (excludeSet.size > 0 && excludeSet.has(row.id)) {
@@ -5407,6 +5988,28 @@ async function queryFastDiverseProducts({
 
   const pickDiverse = (poolList, targetCount, usedIds, usedSigs, catCounts, subCounts) => {
     const picked = [];
+
+    // Nếu người dùng nêu rõ loài thú (vd: thích mèo, chó corgi, chuột hamster, vịt, gà, thỏ, capybara, cá cảnh...)
+    // -> Ưu tiên tuyệt đối các sản phẩm ĐÚNG LOÀI và đa dạng tối đa kiểu quà (1 đèn ngủ + 1 cốc sứ + 1 gấu bông + 1 móc khóa + 1 đồ chơi...)
+    if (prepared.requestedSpecies && prepared.requestedSpecies.length > 0) {
+      const speciesPool = poolList.filter((item) => item.matchesSpecies);
+      for (const maxSub of [1, 2, targetCount]) {
+        if (picked.length >= targetCount) break;
+        for (let i = 0; i < speciesPool.length; i++) {
+          if (picked.length >= targetCount) break;
+          const cand = speciesPool[i];
+          if (usedIds.has(cand.row.id) || (cand.titleSig && usedSigs.has(cand.titleSig))) continue;
+          if ((subCounts.get(cand.subType) || 0) >= maxSub) continue;
+          picked.push(materializeEntry(cand));
+          usedIds.add(cand.row.id);
+          if (cand.titleSig) usedSigs.add(cand.titleSig);
+          catCounts.set(cand.category, (catCounts.get(cand.category) || 0) + 1);
+          subCounts.set(cand.subType, (subCounts.get(cand.subType) || 0) + 1);
+        }
+      }
+      if (picked.length >= targetCount) return picked;
+    }
+
     const buckets = new Map();
     for (let i = 0; i < poolList.length; i++) {
       const item = poolList[i];
