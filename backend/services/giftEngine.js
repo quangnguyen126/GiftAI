@@ -234,9 +234,61 @@ function getProductSubType(nameNorm, categoryNorm) {
   if (nameNorm.includes("trà ")) return "tra";
   if (nameNorm.includes("khăn")) return "khan";
   if (nameNorm.includes("bút ký")) return "but_ky";
-  if (nameNorm.includes("sổ tay")) return "so_tay";
+  if (nameNorm.includes("bút máy")) return "but_may";
+  if (nameNorm.includes("thư pháp") || nameNorm.includes("calligraphy") || nameNorm.includes("brush pen")) return "calligraphy_pen";
+  if (nameNorm.includes("washi tape") || nameNorm.includes("sticker")) return "washi_sticker";
+  if (nameNorm.includes("sổ vẽ") || nameNorm.includes("sketch")) return "so_ve";
+  if (nameNorm.includes("sổ tay") || nameNorm.includes("bullet journal")) return "so_tay";
   if (nameNorm.includes("bình giữ nhiệt") || nameNorm.includes("ly giữ nhiệt")) return "binh_giu_nhiet";
+  if (nameNorm.includes("hộp cơm")) return "hop_com";
   if (nameNorm.includes("cạo râu")) return "cao_rau";
+  if (nameNorm.includes("wacom") || nameNorm.includes("bảng vẽ điện tử")) return "wacom_ve";
+  if (nameNorm.includes("marker") || nameNorm.includes("acrylic") || nameNorm.includes("gouache") || nameNorm.includes("màu nước")) return "mau_hoa_si";
+  if (nameNorm.includes("giá vẽ") || nameNorm.includes("canvas")) return "gia_ve";
+  if (nameNorm.includes("thêu tay") || nameNorm.includes("khung thêu")) return "theu_tay";
+  if (nameNorm.includes("đất sét")) return "dat_set";
+  if (nameNorm.includes("làm nến")) return "lam_nen";
+  if (nameNorm.includes("móc len") || nameNorm.includes("đan len") || nameNorm.includes("amigurumi")) return "moc_len";
+  if (nameNorm.includes("con dấu sáp")) return "dau_sap";
+  if (nameNorm.includes("origami")) return "origami";
+  if (nameNorm.includes("resin")) return "resin_diy";
+  if (nameNorm.includes("chậu cây") || nameNorm.includes("terrarium")) return "chau_cay";
+  if (nameNorm.includes("làm vườn")) return "dung_cu_vuon";
+  if (nameNorm.includes("bình tưới")) return "binh_tuoi";
+  if (nameNorm.includes("bát ăn") && (nameNorm.includes("chó") || nameNorm.includes("mèo"))) return "bat_an_pet";
+  if (nameNorm.includes("đèn lều") || nameNorm.includes("lều cắm trại")) return "leu_camping";
+  if (nameNorm.includes("ghế xếp")) return "ghe_xep";
+  if (nameNorm.includes("thảm picnic")) return "tham_picnic";
+  if (nameNorm.includes("nồi dã ngoại")) return "noi_da_ngoai";
+  if (nameNorm.includes("trầm hương") || nameNorm.includes("thác khói")) return "tram_huong";
+  if (nameNorm.includes("chuông xoay")) return "chuong_xoay";
+  if (nameNorm.includes("bath bomb") || nameNorm.includes("bom tắm") || nameNorm.includes("muối tắm")) return "bath_bomb";
+  if (nameNorm.includes("bịt mắt ngủ") || nameNorm.includes("chườm mắt")) return "bit_mat_ngu";
+  if (nameNorm.includes("gua sha") || nameNorm.includes("lăn đá")) return "gua_sha";
+  if (nameNorm.includes("máy chiếu")) return "may_chieu";
+  if (nameNorm.includes("blindbox") || nameNorm.includes("pop mart")) return "blindbox";
+  if (nameNorm.includes("ghép hình") || nameNorm.includes("puzzle")) return "puzzle";
+  if (nameNorm.includes("cờ vua")) return "co_vua";
+  if (nameNorm.includes("cờ tướng")) return "co_tuong";
+  if (nameNorm.includes("board game") || nameNorm.includes("catan") || nameNorm.includes("ma sói") || nameNorm.includes("mèo nổ")) return "board_game";
+  if (nameNorm.includes("kính thiên văn")) return "kinh_thien_van";
+  if (nameNorm.includes("quả địa cầu")) return "qua_dia_cau";
+  if (nameNorm.includes("kính hiển vi")) return "kinh_hien_vi";
+  if (nameNorm.includes("con lắc") || nameNorm.includes("đồng hồ cát")) return "khoa_hoc_decor";
+  if (nameNorm.includes("cần câu")) return "can_cau";
+  if (nameNorm.includes("mồi câu") || nameNorm.includes("hộp đựng phụ kiện")) return "phu_kien_cau";
+  if (nameNorm.includes("harmonica")) return "harmonica";
+  if (nameNorm.includes("kalimba")) return "kalimba";
+  if (nameNorm.includes("ukulele")) return "ukulele";
+  if (nameNorm.includes("đĩa than") || nameNorm.includes("vinyl")) return "dia_than";
+  if (nameNorm.includes("máy nghe nhạc")) return "may_nghe_nhac";
+  if (nameNorm.includes("matcha") || nameNorm.includes("chasen")) return "matcha";
+  if (nameNorm.includes("trái cây sấy") || nameNorm.includes("hạt dinh dưỡng")) return "trai_cay_say";
+  if (nameNorm.includes("bánh") || nameNorm.includes("mochi") || nameNorm.includes("kẹo")) return "banh_keo";
+  if (nameNorm.includes("kính bơi")) return "kinh_boi";
+  if (nameNorm.includes("đai chạy bộ")) return "dai_chay_bo";
+  if (nameNorm.includes("đèn xe đạp")) return "den_xe_dap";
+  if (nameNorm.includes("dây kháng lực")) return "day_khang_luc";
   return categoryNorm || "other";
 }
 
@@ -294,6 +346,17 @@ const KNOWN_GOOD_DB_CATEGORIES = new Set([
   "Đèn Decor & Gaming",
   "Gaming & Công Nghệ",
   "Lễ Hội & Sự Kiện",
+  "Thủ Công & Handmade",
+  "Cắm Trại & Dã Ngoại",
+  "Trồng Cây & Làm Vườn",
+  "Thú Cưng & Pet Lovers",
+  "Thiền & Chăm Sóc Bản Thân",
+  "Ẩm Thực & Ăn Vặt",
+  "Sổ Tay & Bullet Journal",
+  "Khoa Học & Khám Phá",
+  "Giải Trí & Board Game",
+  "Công Nghệ & Giải Trí",
+  "Câu Cá & Ngoài Trời",
 ]);
 
 function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
@@ -320,10 +383,22 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
     n.includes("bút sáp") ||
     n.includes("kẹp tóc") ||
     n.includes("rubik") ||
-    n.includes("truyện");
+    n.includes("truyện") ||
+    n.includes("washi") ||
+    n.includes("sticker") ||
+    n.includes("origami") ||
+    n.includes("đất sét") ||
+    n.includes("thêu tay") ||
+    n.includes("móc len") ||
+    n.includes("resin") ||
+    n.includes("mồi câu") ||
+    n.includes("hạt giống") ||
+    n.includes("chậu cây") ||
+    n.includes("bánh") ||
+    n.includes("kẹo");
 
   const priceNum = Number(price);
-  const minPriceAllowed = isHalloweenItem ? 15000 : isKidsSmallGift ? 22000 : 30000;
+  const minPriceAllowed = isHalloweenItem ? 15000 : isKidsSmallGift ? 20000 : 30000;
   if (price !== null && (!Number.isFinite(priceNum) || priceNum < minPriceAllowed)) {
     return { valid: false, reason: "price_too_low" };
   }
@@ -405,6 +480,13 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
     "máy nhắc chữ",
     "teleprompter",
     "máy hút bụi",
+    "lấy ráy tai",
+    "ngoáy tai",
+    "tưới nhỏ giọt",
+    "béc tưới",
+    "dây tưới",
+    "đầu phun",
+    "máy may",
   ];
 
   for (const pat of JUNK_OR_NONGIFT_PATTERNS) {
@@ -511,19 +593,215 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
     };
   }
 
-  // 4. Nhóm Học Tập & Mỹ Thuật (Bút sáp màu, tô màu, bảng vẽ, hộp bút cute)
+  // 3.5. Nhóm Thủ Công & Handmade (Thêu tay, đất sét, tự làm nến, móc len, con dấu sáp, origami, resin)
+  if (
+    n.includes("thêu tay") ||
+    n.includes("khung thêu") ||
+    n.includes("đất sét tự khô") ||
+    n.includes("nặn đất sét") ||
+    n.includes("tự làm nến") ||
+    n.includes("nguyên liệu làm nến") ||
+    n.includes("amigurumi") ||
+    n.includes("móc len") ||
+    n.includes("đan len") ||
+    n.includes("con dấu sáp") ||
+    n.includes("niêm phong thư") ||
+    n.includes("origami") ||
+    n.includes("resin epoxy") ||
+    (n.includes("resin") && (n.includes("diy") || n.includes("khuôn") || n.includes("thủ công"))) ||
+    existingCategory === "Thủ Công & Handmade"
+  ) {
+    return {
+      valid: true,
+      category: "Thủ Công & Handmade",
+      tags: "đồ thủ công handmade thêu tay đất sét tự khô làm nến móc len con dấu sáp origami resin sáng tạo",
+    };
+  }
+
+  // 3.6. Nhóm Sổ Tay & Bullet Journal (Bullet journal, washi tape, brush pen, thư pháp calligraphy)
+  if (
+    n.includes("bullet journal") ||
+    n.includes("chấm dot") ||
+    n.includes("washi tape") ||
+    n.includes("brush pen") ||
+    n.includes("thư pháp") ||
+    n.includes("calligraphy") ||
+    (n.includes("sticker") && (n.includes("vintage") || n.includes("nhật ký") || n.includes("trang trí sổ"))) ||
+    existingCategory === "Sổ Tay & Bullet Journal"
+  ) {
+    return {
+      valid: true,
+      category: "Sổ Tay & Bullet Journal",
+      tags: "bullet journal sổ tay viết lách washi tape sticker brush pen thư pháp calligraphy văn phòng phẩm",
+    };
+  }
+
+  // 3.7. Nhóm Trồng Cây & Làm Vườn (Chậu cây mini, dụng cụ làm vườn, bình tưới cây, terrarium)
+  if (
+    n.includes("chậu cây") ||
+    n.includes("chậu trồng cây") ||
+    n.includes("chậu sen đá") ||
+    n.includes("làm vườn") ||
+    n.includes("bình tưới cây") ||
+    n.includes("bình xịt tưới") ||
+    n.includes("terrarium") ||
+    n.includes("chậu tự tưới") ||
+    n.includes("tiểu cảnh") ||
+    n.includes("cây thủy sinh") ||
+    n.includes("cây thuỷ sinh") ||
+    n.includes("cây để bàn") ||
+    n.includes("cây cảnh") ||
+    n.includes("bonsai") ||
+    existingCategory === "Trồng Cây & Làm Vườn" ||
+    existingCategory === "Cây Cảnh & Không Gian"
+  ) {
+    return {
+      valid: true,
+      category: "Trồng Cây & Làm Vườn",
+      tags: "trồng cây làm vườn chậu cây gốm sứ bình tưới cây terrarium sen đá bonsai bố mẹ người lớn tuổi văn phòng",
+    };
+  }
+
+  // 3.8. Nhóm Thú Cưng & Pet Lovers (Đồ dễ thương hình mèo/chó, bát ăn & đồ chơi thú cưng)
+  if (
+    ((n.includes("bát ăn") || n.includes("chén ăn") || n.includes("đồ chơi")) &&
+      (n.includes("chó") || n.includes("mèo") || n.includes("thú cưng"))) ||
+    ((n.includes("đèn ngủ") || n.includes("cốc sứ") || n.includes("ly sứ") || n.includes("gối ôm")) &&
+      (n.includes("hình mèo") || n.includes("tai mèo") || n.includes("mèo hoàng thượng") || n.includes("corgi"))) ||
+    existingCategory === "Thú Cưng & Pet Lovers"
+  ) {
+    return {
+      valid: true,
+      category: "Thú Cưng & Pet Lovers",
+      tags: "thú cưng pet yêu mèo yêu chó corgi bát ăn chó mèo đèn ngủ mèo cốc sứ mèo gối ôm mèo",
+    };
+  }
+
+  // 3.9. Nhóm Cắm Trại & Dã Ngoại (Đèn lều, ghế xếp, thảm picnic, nồi dã ngoại)
+  if (
+    n.includes("cắm trại") ||
+    n.includes("dã ngoại") ||
+    n.includes("picnic") ||
+    n.includes("camping") ||
+    n.includes("đèn lều") ||
+    n.includes("lều cắm trại") ||
+    n.includes("ghế xếp") ||
+    existingCategory === "Cắm Trại & Dã Ngoại"
+  ) {
+    return {
+      valid: true,
+      category: "Cắm Trại & Dã Ngoại",
+      tags: "cắm trại dã ngoại camping picnic phượt đèn lều ghế xếp thảm picnic nồi dã ngoại du lịch",
+    };
+  }
+
+  // 3.10. Nhóm Câu Cá & Ngoài Trời
+  if (
+    n.includes("cần câu") ||
+    n.includes("mồi câu") ||
+    n.includes("câu cá") ||
+    n.includes("mũ rộng vành") ||
+    existingCategory === "Câu Cá & Ngoài Trời"
+  ) {
+    return {
+      valid: true,
+      category: "Câu Cá & Ngoài Trời",
+      tags: "câu cá cần câu mồi câu ngoài trời dã ngoại bố ông người lớn tuổi anh trai bạn trai",
+    };
+  }
+
+  // 3.11. Nhóm Thiền, Spa & Chăm Sóc Bản Thân
+  if (
+    n.includes("thác khói") ||
+    n.includes("trầm hương") ||
+    n.includes("chuông xoay") ||
+    n.includes("bath bomb") ||
+    n.includes("bom tắm") ||
+    n.includes("muối tắm") ||
+    n.includes("bịt mắt ngủ") ||
+    n.includes("chườm mắt") ||
+    n.includes("gua sha") ||
+    n.includes("lăn đá ngọc") ||
+    existingCategory === "Thiền & Chăm Sóc Bản Thân"
+  ) {
+    return {
+      valid: true,
+      category: "Thiền & Chăm Sóc Bản Thân",
+      tags: "thiền trầm hương chuông xoay spa bath bomb muối tắm bịt mắt ngủ gua sha thư giãn chữa lành",
+    };
+  }
+
+  // 3.12. Nhóm Khoa Học & Khám Phá (Kính thiên văn, quả địa cầu, kính hiển vi, con lắc Newton)
+  if (
+    n.includes("kính thiên văn") ||
+    n.includes("quả địa cầu") ||
+    n.includes("kính hiển vi") ||
+    n.includes("con lắc newton") ||
+    n.includes("đồng hồ cát từ tính") ||
+    existingCategory === "Khoa Học & Khám Phá"
+  ) {
+    return {
+      valid: true,
+      category: "Khoa Học & Khám Phá",
+      tags: "khoa học thiên văn khám phá kính thiên văn quả địa cầu kính hiển vi con lắc newton stem học sinh",
+    };
+  }
+
+  // 3.13. Nhóm Công Nghệ & Giải Trí (Máy chiếu mini xem phim)
+  if (
+    n.includes("máy chiếu mini") ||
+    n.includes("máy chiếu phim") ||
+    n.includes("máy chiếu ") ||
+    n.includes("projector") ||
+    existingCategory === "Công Nghệ & Giải Trí"
+  ) {
+    return {
+      valid: true,
+      category: "Công Nghệ & Giải Trí",
+      tags: "máy chiếu mini xem phim điện ảnh rạp phim tại nhà giải trí công nghệ",
+    };
+  }
+
+  // 3.14. Nhóm Ẩm Thực & Ăn Vặt (Bánh kẹo nhập khẩu, mochi, trái cây sấy, matcha)
+  if (
+    n.includes("bánh kẹo") ||
+    n.includes("mochi") ||
+    n.includes("trái cây sấy") ||
+    n.includes("matcha") ||
+    n.includes("chasen") ||
+    n.includes("đồ ăn vặt") ||
+    n.includes("bánh quy hộp") ||
+    (n.includes("đặc sản") && (n.includes("hộp quà") || n.includes("ăn vặt") || n.includes("set"))) ||
+    existingCategory === "Ẩm Thực & Ăn Vặt"
+  ) {
+    return {
+      valid: true,
+      category: "Ẩm Thực & Ăn Vặt",
+      tags: "ăn uống ăn vặt ẩm thực bánh kẹo mochi trái cây sấy matcha hộp quà bạn bè đồng nghiệp",
+    };
+  }
+
+  // 4. Nhóm Học Tập & Mỹ Thuật (Bút sáp màu, tô màu, bảng vẽ, hộp bút cute, wacom, marker, acrylic, sổ vẽ)
   if (
     n.includes("bút sáp") ||
     n.includes("sáp màu") ||
     n.includes("màu sáp") ||
     n.includes("bút chì màu") ||
     n.includes("màu vẽ") ||
+    n.includes("màu nước") ||
+    n.includes("màu acrylic") ||
+    n.includes("gouache") ||
+    n.includes("bút màu marker") ||
+    n.includes("touchliit") ||
     n.includes("bộ màu") ||
     n.includes("hộp màu") ||
     n.includes("tô màu") ||
     n.includes("vẽ tranh") ||
     n.includes("bảng vẽ") ||
+    n.includes("wacom") ||
     n.includes("bàn vẽ") ||
+    n.includes("sổ vẽ") ||
+    n.includes("sketch") ||
     n.includes("hộp bút") ||
     n.includes("hộp đựng bút") ||
     n.includes("bóp viết") ||
@@ -532,7 +810,7 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
     return {
       valid: true,
       category: "Học Tập & Mỹ Thuật",
-      tags: "bộ tô màu bút sáp màu bảng vẽ hộp bút cute học sinh bé gái bé trai con gái nhỏ tuổi con trai nhỏ tuổi thiếu nhi sinh nhật",
+      tags: "vẽ hội họa bộ tô màu bút sáp màu màu nước marker acrylic bảng vẽ wacom sổ vẽ hộp bút học sinh mỹ thuật",
     };
   }
 
@@ -554,14 +832,14 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
     };
   }
 
-  // 5.5. Nhóm Nghệ Thuật & DIY (Tranh số hóa, nhà gỗ DIY, đan len, tranh đính đá, LEGO hoa)
+  // 5.5. Nhóm Nghệ Thuật & DIY (Tranh số hóa, nhà gỗ DIY, giá vẽ canvas, tranh đính đá, LEGO hoa)
   if (
     n.includes("tranh số hóa") ||
     n.includes("tô màu theo số") ||
     n.includes("nhà gỗ diy") ||
     n.includes("tự lắp ráp") ||
-    n.includes("đan len") ||
-    n.includes("móc len") ||
+    n.includes("giá vẽ") ||
+    n.includes("khung canvas") ||
     n.includes("tranh đính đá") ||
     (n.includes("hoa") && (n.includes("lego") || n.includes("xếp hình"))) ||
     existingCategory === "Nghệ Thuật & DIY"
@@ -569,7 +847,7 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
     return {
       valid: true,
       category: "Nghệ Thuật & DIY",
-      tags: "nghệ thuật diy tranh số hóa nhà gỗ diy đan len móc len tranh đính đá handmade sáng tạo",
+      tags: "nghệ thuật diy vẽ tranh số hóa giá vẽ canvas nhà gỗ diy tranh đính đá handmade sáng tạo",
     };
   }
 
@@ -577,6 +855,9 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
   if (
     n.includes("kalimba") ||
     n.includes("ukulele") ||
+    n.includes("harmonica") ||
+    n.includes("đĩa than") ||
+    n.includes("vinyl") ||
     n.includes("micro karaoke") ||
     n.includes("nhạc cụ") ||
     n.includes("đàn guitar") ||
@@ -585,11 +866,33 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
     return {
       valid: true,
       category: "Âm Nhạc & Nhạc Cụ",
-      tags: "âm nhạc nhạc cụ kalimba ukulele micro karaoke thư giãn",
+      tags: "âm nhạc nghe nhạc nhạc cụ kalimba ukulele harmonica đĩa than vinyl micro karaoke thư giãn",
     };
   }
 
-  // 6. Nhóm Đồ Chơi & Mô Hình (LEGO, xếp hình, xe điều khiển, robot, khủng long, rubik, gundam, board game)
+  // 5.7. Nhóm Giải Trí & Board Game (Puzzle, Cờ vua, Cờ tướng, Board game, Rubik tốc độ)
+  if (
+    n.includes("tranh ghép hình") ||
+    n.includes("puzzle") ||
+    n.includes("cờ vua") ||
+    n.includes("cờ tướng") ||
+    n.includes("board game") ||
+    n.includes("catan") ||
+    n.includes("splendor") ||
+    n.includes("ma sói") ||
+    n.includes("mèo nổ") ||
+    n.includes("rút gỗ") ||
+    n.includes("rubik") ||
+    existingCategory === "Giải Trí & Board Game"
+  ) {
+    return {
+      valid: true,
+      category: "Giải Trí & Board Game",
+      tags: "board game giải trí trí tuệ tranh ghép hình puzzle cờ vua cờ tướng rubik nhóm bạn gia đình người lớn tuổi",
+    };
+  }
+
+  // 6. Nhóm Đồ Chơi & Mô Hình (LEGO, xếp hình, xe điều khiển, robot, khủng long, gundam, anime, blindbox)
   if (
     !isHalloweenItem &&
     (n.includes("đồ chơi") ||
@@ -599,16 +902,14 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
       n.includes("lắp ghép") ||
       n.includes("gundam") ||
       n.includes("bandai") ||
-      n.includes("board game") ||
-      n.includes("mèo nổ") ||
-      n.includes("rút gỗ") ||
-      n.includes("cờ vua") ||
+      n.includes("one piece") ||
+      n.includes("naruto") ||
+      n.includes("anime") ||
       n.includes("xe điều khiển") ||
       n.includes("ô tô điều khiển") ||
       n.includes("khủng long") ||
       n.includes("siêu nhân") ||
       n.includes("robot") ||
-      n.includes("rubik") ||
       n.includes("đường đua") ||
       n.includes("xe đua") ||
       n.includes("siêu xe") ||
@@ -621,7 +922,7 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
     return {
       valid: true,
       category: "Đồ Chơi & Mô Hình",
-      tags: "đồ chơi lego xếp hình lắp ráp gundam board game cờ vua xe điều khiển robot khủng long rubik bé trai trẻ em",
+      tags: "đồ chơi lego xếp hình lắp ráp gundam anime mô hình xe điều khiển robot khủng long bé trai trẻ em sưu tầm",
     };
   }
 
@@ -1073,12 +1374,15 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
     n.includes("tai nghe") ||
     n.includes("loa bluetooth") ||
     n.includes("loa không dây") ||
-    n.includes("loa mini")
+    n.includes("loa mini") ||
+    n.includes("máy nghe nhạc") ||
+    n.includes("mp3") ||
+    n.includes("hi-res")
   ) {
     return {
       valid: true,
       category: "Công Nghệ & Âm Thanh",
-      tags: "tai nghe bluetooth loa bluetooth âm nhạc công nghệ bạn trai bạn gái sinh nhật",
+      tags: "tai nghe bluetooth loa bluetooth máy nghe nhạc âm nhạc công nghệ bạn trai bạn gái sinh nhật",
     };
   }
 
@@ -1101,6 +1405,7 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
   // 23. Quà Công sở, Thầy cô, Văn phòng
   if (
     n.includes("bút ký") ||
+    n.includes("bút máy") ||
     n.includes("sổ tay") ||
     n.includes("cặp da") ||
     n.includes("cặp công sở")
@@ -1108,20 +1413,22 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
     return {
       valid: true,
       category: "Quà Công Sở & Tri Ân",
-      tags: "bút ký cao cấp sổ tay bìa da cặp da công sở quà tặng thầy cô 20/11 sếp đồng nghiệp",
+      tags: "bút ký cao cấp bút máy sổ tay bìa da cặp da công sở quà tặng thầy cô 20/11 sếp đồng nghiệp",
     };
   }
 
   if (
     n.includes("bình giữ nhiệt") ||
     n.includes("ly giữ nhiệt") ||
+    n.includes("hộp cơm giữ nhiệt") ||
+    n.includes("hộp đựng cơm") ||
     n.includes("gối tựa lưng") ||
     n.includes("đệm ngồi")
   ) {
     return {
       valid: true,
       category: "Văn Phòng & Đời Sống",
-      tags: "bình giữ nhiệt gối tựa lưng văn phòng quà tặng đồng nghiệp thầy cô bạn bè",
+      tags: "bình giữ nhiệt hộp cơm giữ nhiệt gối tựa lưng văn phòng quà tặng đồng nghiệp thầy cô bạn bè",
     };
   }
 
@@ -1166,12 +1473,16 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
     n.includes("bộ ly") ||
     n.includes("nồi chiên") ||
     n.includes("máy ép") ||
-    n.includes("ấm siêu tốc")
+    n.includes("ấm siêu tốc") ||
+    n.includes("máy nướng bánh") ||
+    n.includes("khuôn nướng bánh") ||
+    n.includes("khuôn làm bánh") ||
+    n.includes("dụng cụ làm bánh")
   ) {
     return {
       valid: true,
       category: "Quà Tân Gia & Gia Dụng",
-      tags: "bộ bát đĩa gốm sứ bình cốc thủy tinh nồi chiên quà tân gia nhà mới gia đình",
+      tags: "bộ bát đĩa gốm sứ bình cốc thủy tinh nồi chiên máy nướng bánh khuôn làm bánh quà tân gia nhà mới gia đình",
     };
   }
 
@@ -1200,12 +1511,16 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
     n.includes("tập gym") ||
     n.includes("tập tay") ||
     n.includes("thể thao") ||
+    n.includes("kính bơi") ||
+    n.includes("đai chạy bộ") ||
+    n.includes("đèn xe đạp") ||
+    n.includes("dây kháng lực") ||
     n.includes("bình nước")
   ) {
     return {
       valid: true,
       category: "Thể Thao & Sức Khỏe",
-      tags: "thảm tập yoga vợt cầu lông vợt pickleball bóng đá dây nhảy túi thể thao tập gym sức khỏe",
+      tags: "thảm tập yoga vợt cầu lông vợt pickleball bóng đá dây nhảy kính bơi đai chạy bộ đèn xe đạp dây kháng lực tập gym sức khỏe",
     };
   }
 
@@ -2067,7 +2382,6 @@ const INTEREST_PROFILES = {
       "playstation",
       "esport",
       "gundam",
-      "board game",
     ],
     wordTriggers: ["game"],
     categories: ["Gaming & Công Nghệ", "Công Nghệ & Âm Thanh", "Đồ Chơi & Mô Hình"],
@@ -2144,21 +2458,28 @@ const INTEREST_PROFILES = {
       "guitar",
       "ukulele",
       "kalimba",
+      "harmonica",
+      "đĩa than",
+      "vinyl",
+      "máy nghe nhạc",
+      "audiophile",
       "mê nhạc",
       "thích nhạc",
     ],
     wordTriggers: ["nhạc"],
     categories: ["Công Nghệ & Âm Thanh", "Âm Nhạc & Nhạc Cụ"],
     items: [
-      "tai nghe bluetooth chống ồn",
-      "loa bluetooth chính hãng",
-      "đàn kalimba",
+      "tai nghe chụp tai nghe nhạc",
+      "loa bluetooth cổ điển vintage",
+      "đàn kalimba 17 phím",
       "đàn ukulele",
-      "đài radio bluetooth",
+      "kèn harmonica",
+      "đĩa than vinyl",
+      "máy nghe nhạc mp3",
       "micro karaoke bluetooth",
     ],
-    unblockWords: ["tai nghe", "loa bluetooth", "loa", "nhạc", "karaoke", "kalimba", "ukulele"],
-    label: "Âm nhạc",
+    unblockWords: ["tai nghe", "loa bluetooth", "loa", "nhạc", "karaoke", "kalimba", "ukulele", "harmonica", "vinyl", "đĩa than", "máy nghe nhạc"],
+    label: "Âm nhạc & Nghe nhạc",
   },
   sports: {
     triggers: [
@@ -2169,22 +2490,30 @@ const INTEREST_PROFILES = {
       "pickleball",
       "bóng đá",
       "chạy bộ",
+      "marathon",
+      "đạp xe",
+      "bơi lội",
+      "đi bơi",
       "vận động",
       "thể dục",
+      "fitness",
     ],
-    wordTriggers: ["gym"],
+    wordTriggers: ["gym", "bơi"],
     categories: ["Thể Thao & Sức Khỏe", "Công Nghệ & Thể Thao"],
     items: [
       "vợt pickleball",
       "vợt cầu lông",
       "thảm tập yoga",
+      "kính bơi chống sương",
+      "đai chạy bộ thể thao",
+      "đèn xe đạp",
+      "dây kháng lực tập gym",
+      "súng massage giãn cơ",
       "đồng hồ thể thao",
-      "túi trống thể thao",
-      "bóng đá",
       "dây nhảy thông minh",
     ],
-    unblockWords: ["thể thao", "yoga", "cầu lông", "pickleball", "bóng đá", "túi trống", "gym"],
-    label: "Thể thao",
+    unblockWords: ["thể thao", "yoga", "cầu lông", "pickleball", "bóng đá", "túi trống", "gym", "kính bơi", "chạy bộ", "xe đạp", "massage", "dây kháng lực"],
+    label: "Thể thao & Vận động",
   },
   books: {
     triggers: [
@@ -2206,60 +2535,362 @@ const INTEREST_PROFILES = {
   art_diy: {
     triggers: [
       "nghệ thuật",
+      "hội họa",
       "vẽ tranh",
+      "tập vẽ",
+      "thích vẽ",
+      "mê vẽ",
       "tô màu",
-      "handmade",
-      "thủ công",
-      "đan len",
-      "móc len",
-      "diy",
-      "lắp ráp",
-      "xếp hình",
-      "lego",
+      "màu nước",
+      "màu acrylic",
+      "gouache",
+      "marker",
+      "bảng vẽ",
+      "wacom",
+      "sketch",
+      "giá vẽ",
+      "canvas",
       "tranh số hóa",
       "tranh đính đá",
+      "mỹ thuật",
     ],
     wordTriggers: ["vẽ"],
-    categories: ["Nghệ Thuật & DIY", "Học Tập & Mỹ Thuật", "Đồ Chơi & Mô Hình"],
+    categories: ["Học Tập & Mỹ Thuật", "Nghệ Thuật & DIY", "Thủ Công & Handmade"],
     items: [
+      "bảng vẽ điện tử wacom",
+      "bộ bút màu marker vẽ tranh",
+      "bộ màu acrylic gouache",
+      "sổ vẽ màu nước sketch",
+      "giá vẽ tranh gỗ kèm khung canvas",
       "tranh tô màu theo số hóa",
-      "mô hình nhà gỗ diy",
-      "lego hoa trang trí",
-      "bộ đan len handmade",
       "bộ màu nước vẽ tranh",
-      "tranh đính đá",
     ],
-    unblockWords: ["lego", "xếp hình", "lắp ráp", "mô hình", "vẽ", "tô màu", "diy", "tranh", "đồ chơi"],
-    label: "Nghệ thuật & DIY",
+    unblockWords: ["vẽ", "tô màu", "màu", "bảng vẽ", "wacom", "marker", "acrylic", "sketch", "tranh", "diy", "học sinh", "canvas"],
+    label: "Vẽ & Hội họa",
+  },
+  handmade: {
+    triggers: [
+      "đồ thủ công",
+      "thủ công",
+      "handmade",
+      "diy",
+      "thêu tay",
+      "đan len",
+      "móc len",
+      "amigurumi",
+      "đất sét",
+      "tự làm nến",
+      "con dấu sáp",
+      "origami",
+      "gấp giấy",
+      "resin",
+      "khéo tay",
+      "nhà gỗ diy",
+    ],
+    wordTriggers: [],
+    categories: ["Thủ Công & Handmade", "Nghệ Thuật & DIY"],
+    items: [
+      "bộ thêu tay handmade",
+      "bộ đất sét tự khô nặn tượng",
+      "bộ nguyên liệu tự làm nến thơm",
+      "bộ móc len thú bông amigurumi",
+      "bộ con dấu sáp niêm phong thư",
+      "giấy gấp origami nhật bản",
+      "bộ đổ nhựa resin epoxy",
+      "mô hình nhà gỗ diy",
+    ],
+    unblockWords: ["thủ công", "handmade", "diy", "thêu", "đất sét", "nến thơm", "len", "origami", "resin", "đồ chơi", "mô hình", "học sinh"],
+    label: "Đồ thủ công & Handmade",
+  },
+  foodie: {
+    triggers: [
+      "ăn uống",
+      "ăn vặt",
+      "đồ ăn",
+      "ẩm thực",
+      "foodie",
+      "bánh kẹo",
+      "mochi",
+      "trái cây sấy",
+      "matcha",
+      "đặc sản",
+      "thích ăn",
+      "mê ăn",
+      "tâm hồn ăn uống",
+    ],
+    wordTriggers: ["bánh", "kẹo"],
+    categories: ["Ẩm Thực & Ăn Vặt", "Quà Tân Gia & Gia Dụng"],
+    items: [
+      "hộp quà bánh kẹo nhập khẩu mochi",
+      "hộp quà trái cây sấy hạt dinh dưỡng",
+      "bộ dụng cụ pha trà matcha chasen",
+      "set đồ ăn vặt đặc sản đóng hộp",
+      "khuôn làm bánh ngọt",
+      "máy nướng bánh mì sandwich mini",
+    ],
+    unblockWords: ["bánh", "kẹo", "mochi", "trái cây sấy", "hạt dinh dưỡng", "matcha", "ăn vặt", "hộp cơm", "bếp", "làm bánh"],
+    label: "Ăn uống & Ẩm thực",
+  },
+  gardening: {
+    triggers: [
+      "trồng cây",
+      "làm vườn",
+      "cây cảnh",
+      "sen đá",
+      "bonsai",
+      "terrarium",
+      "yêu cây",
+      "chăm cây",
+      "chậu cây",
+    ],
+    wordTriggers: [],
+    categories: ["Trồng Cây & Làm Vườn"],
+    items: [
+      "chậu cây gốm sứ mini",
+      "bộ dụng cụ làm vườn mini",
+      "bình tưới cây phun sương thủy tinh",
+      "chậu cây tự tưới thông minh",
+      "bộ tiểu cảnh terrarium sen đá",
+    ],
+    unblockWords: ["chậu cây", "làm vườn", "bình tưới", "terrarium", "sen đá", "bonsai"],
+    label: "Trồng cây & Làm vườn",
+  },
+  pets: {
+    triggers: [
+      "thú cưng",
+      "nuôi mèo",
+      "nuôi chó",
+      "yêu mèo",
+      "yêu chó",
+      "thích mèo",
+      "thích chó",
+      "con sen",
+      "corgi",
+      "pet lover",
+      "chó mèo",
+    ],
+    wordTriggers: ["mèo", "chó", "pet"],
+    categories: ["Thú Cưng & Pet Lovers", "Gấu Bông & Quà Cute"],
+    items: [
+      "đèn ngủ hình mèo silicon cảm ứng",
+      "cốc sứ hình mèo nắp tai mèo",
+      "gối ôm hình mèo chó corgi",
+      "bát ăn gốm sứ chống gù cho chó mèo",
+      "đồ chơi thông minh cho mèo chó",
+    ],
+    unblockWords: ["mèo", "chó", "corgi", "thú cưng", "gối ôm", "gấu bông", "đồ chơi", "đèn ngủ", "cốc sứ"],
+    label: "Yêu thú cưng",
+  },
+  camping: {
+    triggers: [
+      "cắm trại",
+      "dã ngoại",
+      "camping",
+      "picnic",
+      "leo núi",
+      "trekking",
+      "glamping",
+      "ngoài trời",
+    ],
+    wordTriggers: ["phượt"],
+    categories: ["Cắm Trại & Dã Ngoại", "Du Lịch & Đời Sống"],
+    items: [
+      "đèn lều cắm trại cổ điển",
+      "ghế xếp cắm trại gấp gọn",
+      "thảm picnic chống thấm",
+      "bộ nồi dã ngoại gấp gọn",
+      "bình giữ nhiệt dã ngoại",
+    ],
+    unblockWords: ["cắm trại", "dã ngoại", "picnic", "camping", "đèn lều", "ghế xếp", "nồi dã ngoại", "du lịch"],
+    label: "Cắm trại & Dã ngoại",
+  },
+  mindfulness: {
+    triggers: [
+      "thiền",
+      "trầm hương",
+      "chữa lành",
+      "tâm linh",
+      "chuông xoay",
+      "tắm thư giãn",
+      "bath bomb",
+      "muối tắm",
+      "ngủ ngon",
+      "chăm sóc bản thân",
+      "self-care",
+      "gua sha",
+    ],
+    wordTriggers: ["spa"],
+    categories: ["Thiền & Chăm Sóc Bản Thân", "Nến Thơm & Thư Giãn"],
+    items: [
+      "thác khói trầm hương gốm sứ",
+      "chuông xoay tây tạng thiền định",
+      "set bom tắm bath bomb muối tắm",
+      "bịt mắt ngủ lụa tơ tằm thảo dược",
+      "thanh lăn đá ngọc bích gua sha",
+      "nến thơm tinh dầu",
+    ],
+    unblockWords: ["trầm hương", "thác khói", "chuông xoay", "bath bomb", "muối tắm", "bịt mắt", "gua sha", "nến thơm", "tinh dầu", "massage", "spa"],
+    label: "Thiền, Spa & Chăm sóc bản thân",
+  },
+  cinema_anime: {
+    triggers: [
+      "xem phim",
+      "điện ảnh",
+      "phim ảnh",
+      "rạp phim",
+      "anime",
+      "manga",
+      "otaku",
+      "blindbox",
+      "blind box",
+      "pop mart",
+      "sưu tầm mô hình",
+      "one piece",
+      "naruto",
+      "máy chiếu",
+    ],
+    wordTriggers: ["phim"],
+    categories: ["Công Nghệ & Giải Trí", "Đồ Chơi & Mô Hình", "Đèn Decor & Gaming"],
+    items: [
+      "máy chiếu mini xem phim tại nhà",
+      "đèn hoàng hôn sunset lamp decor",
+      "hộp mù blindbox pop mart",
+      "mô hình nhân vật anime trưng bày",
+      "mô hình gundam",
+    ],
+    unblockWords: ["máy chiếu", "blindbox", "pop mart", "anime", "mô hình", "gundam", "đồ chơi", "đèn", "sunset"],
+    label: "Điện ảnh, Anime & Sưu tầm",
+  },
+  boardgame_puzzle: {
+    triggers: [
+      "board game",
+      "boardgame",
+      "ghép hình",
+      "puzzle",
+      "cờ vua",
+      "cờ tướng",
+      "đánh cờ",
+      "chơi cờ",
+      "trí tuệ",
+      "rubik",
+      "ma sói",
+      "catan",
+      "mèo nổ",
+    ],
+    wordTriggers: [],
+    categories: ["Giải Trí & Board Game", "Đồ Chơi & Mô Hình"],
+    items: [
+      "tranh ghép hình puzzle 1000 mảnh",
+      "bộ cờ vua gỗ cao cấp",
+      "bộ cờ tướng gỗ hương",
+      "board game catan ma sói nhóm bạn",
+      "khối rubik tốc độ nam châm",
+    ],
+    unblockWords: ["board game", "puzzle", "ghép hình", "cờ vua", "cờ tướng", "rubik", "đồ chơi", "xếp hình"],
+    label: "Board Game, Cờ & Trí tuệ",
+  },
+  journaling: {
+    triggers: [
+      "viết lách",
+      "nhật ký",
+      "bullet journal",
+      "sổ tay",
+      "ghi chép",
+      "washi tape",
+      "thư pháp",
+      "calligraphy",
+      "văn phòng phẩm",
+      "viết chữ đẹp",
+      "stationery",
+    ],
+    wordTriggers: [],
+    categories: ["Sổ Tay & Bullet Journal", "Quà Công Sở & Tri Ân"],
+    items: [
+      "sổ tay bullet journal chấm dot",
+      "bộ bút brush pen pastel",
+      "set sticker washi tape vintage",
+      "bộ bút thư pháp calligraphy",
+      "bút máy cao cấp kèm mực",
+    ],
+    unblockWords: ["sổ tay", "bullet journal", "washi tape", "sticker", "brush pen", "thư pháp", "calligraphy", "bút máy", "bút ký", "học sinh"],
+    label: "Viết lách & Bullet Journal",
+  },
+  science_astro: {
+    triggers: [
+      "thiên văn",
+      "khoa học",
+      "khám phá",
+      "vũ trụ",
+      "ngắm sao",
+      "kính thiên văn",
+      "kính hiển vi",
+      "địa lý",
+      "stem",
+      "vật lý",
+    ],
+    wordTriggers: [],
+    categories: ["Khoa Học & Khám Phá", "Sách & Tri Thức", "Đồ Chơi & Mô Hình"],
+    items: [
+      "kính thiên văn ngắm sao",
+      "quả địa cầu phát sáng đèn ngủ",
+      "kính hiển vi mini khám phá",
+      "mô hình lắp ráp stem khoa học",
+      "sách khoa học vũ trụ",
+    ],
+    unblockWords: ["kính thiên văn", "quả địa cầu", "kính hiển vi", "con lắc", "đồng hồ cát", "đèn ngủ", "khoa học", "stem", "mô hình", "lắp ráp", "học sinh", "sách"],
+    label: "Thiên văn & Khoa học",
+  },
+  fishing: {
+    triggers: [
+      "câu cá",
+      "đi câu",
+      "cần câu",
+      "mê câu",
+      "thích câu",
+      "cần thủ",
+    ],
+    wordTriggers: [],
+    categories: ["Câu Cá & Ngoài Trời", "Cắm Trại & Dã Ngoại"],
+    items: [
+      "cần câu cá gấp gọn mini",
+      "hộp đựng phụ kiện mồi câu cá",
+      "mũ rộng vành chống nắng câu cá",
+      "ghế xếp câu cá gấp gọn",
+    ],
+    unblockWords: ["cần câu", "mồi câu", "câu cá", "ghế xếp", "mũ rộng vành", "dã ngoại"],
+    label: "Câu cá & Ngoài trời",
   },
   coffee_tea: {
     triggers: ["cà phê", "cafe", "coffee", "pha chế", "espresso", "trà đạo", "uống trà", "thích trà"],
     wordTriggers: [],
-    categories: ["Văn Phòng & Cafe", "Gia Dụng & Trà Đạo", "Trà & Sức Khỏe"],
+    categories: ["Văn Phòng & Cafe", "Gia Dụng & Trà Đạo", "Trà & Sức Khỏe", "Ẩm Thực & Ăn Vặt"],
     items: [
       "máy pha cà phê espresso mini",
       "ấm rót cổ ngỗng pour over",
       "phin pha cà phê cao cấp",
       "cốc sứ giữ nhiệt",
       "bộ ấm chén trà",
+      "bộ dụng cụ pha trà matcha",
       "trà ô long",
     ],
-    unblockWords: ["cà phê", "cafe", "trà", "ấm chén", "cốc sứ"],
+    unblockWords: ["cà phê", "cafe", "trà", "ấm chén", "cốc sứ", "matcha"],
     label: "Cafe & Trà đạo",
   },
   cooking: {
-    triggers: ["nấu ăn", "làm bánh", "nhà bếp", "ẩm thực", "nội trợ", "đầu bếp"],
+    triggers: ["nấu ăn", "làm bánh", "nhà bếp", "nội trợ", "đầu bếp"],
     wordTriggers: [],
-    categories: ["Quà Tân Gia & Gia Dụng", "Sách & Tri Thức"],
+    categories: ["Quà Tân Gia & Gia Dụng", "Ẩm Thực & Ăn Vặt", "Sách & Tri Thức"],
     items: [
       "nồi chiên không dầu",
+      "bộ dụng cụ khuôn làm bánh",
+      "máy nướng bánh mì mini",
       "bộ dao làm bếp nhật",
       "máy làm sữa hạt",
       "nồi lẩu điện mini",
       "sách nấu ăn làm bánh",
     ],
-    unblockWords: ["nồi chiên", "bếp", "dao", "nấu ăn", "làm bánh"],
-    label: "Nấu ăn & Ẩm thực",
+    unblockWords: ["nồi chiên", "bếp", "dao", "nấu ăn", "làm bánh", "khuôn bánh", "máy nướng bánh"],
+    label: "Nấu ăn & Làm bánh",
   },
   photography_travel: {
     triggers: ["chụp ảnh", "nhiếp ảnh", "máy ảnh", "du lịch", "phượt", "đi chơi xa", "travel"],
@@ -2292,7 +2923,7 @@ const INTEREST_PROFILES = {
     label: "Thời trang",
   },
   plush_cute: {
-    triggers: ["gấu bông", "thú bông", "capybara", "kuromi", "thích mèo", "thích chó"],
+    triggers: ["gấu bông", "thú bông", "capybara", "kuromi"],
     wordTriggers: [],
     categories: ["Gấu Bông & Quà Cute"],
     items: ["gấu bông capybara", "gấu bông dễ thương", "thú nhồi bông mềm mịn"],
@@ -2300,10 +2931,10 @@ const INTEREST_PROFILES = {
     label: "Gấu bông & Dễ thương",
   },
   scent_relax: {
-    triggers: ["nến thơm", "tinh dầu", "thư giãn", "thơm phòng", "spa"],
+    triggers: ["nến thơm", "tinh dầu", "thư giãn", "thơm phòng"],
     wordTriggers: [],
-    categories: ["Nến Thơm & Thư Giãn"],
-    items: ["nến thơm tinh dầu", "máy xông khuếch tán tinh dầu"],
+    categories: ["Nến Thơm & Thư Giãn", "Thiền & Chăm Sóc Bản Thân"],
+    items: ["nến thơm tinh dầu", "máy xông khuếch tán tinh dầu", "bịt mắt ngủ lụa tơ tằm"],
     unblockWords: ["nến thơm", "tinh dầu", "máy xông"],
     label: "Nến thơm & Thư giãn",
   },
@@ -2322,9 +2953,11 @@ function extractUserInterests(fullText, recipientCode, effectiveGender) {
     // An toàn độ tuổi: trẻ em nhỏ tuổi không mở khóa mỹ phẩm người lớn/cà phê dù có từ tương tự
     if (isChild && (key === "beauty" || key === "coffee_tea")) continue;
 
+    const textForMatch =
+      key === "gaming" ? fullText.replace(/board\s*game/g, " ") : fullText;
     const hit =
-      prof.triggers.some((t) => fullText.includes(t)) ||
-      (prof.wordTriggers || []).some((w) => hasWholeWord(fullText, w));
+      prof.triggers.some((t) => textForMatch.includes(t)) ||
+      (prof.wordTriggers || []).some((w) => hasWholeWord(textForMatch, w));
 
     if (!hit) continue;
 
@@ -2341,7 +2974,9 @@ function extractUserInterests(fullText, recipientCode, effectiveGender) {
     } else if (key === "gaming" && isChild) {
       cats = ["Đồ Chơi & Mô Hình", "Gaming & Công Nghệ"];
     } else if (key === "art_diy" && isChild) {
-      cats = ["Học Tập & Mỹ Thuật", "Đồ Chơi & Mô Hình", "Nghệ Thuật & DIY"];
+      cats = ["Học Tập & Mỹ Thuật", "Đồ Chơi & Mô Hình", "Nghệ Thuật & DIY", "Thủ Công & Handmade"];
+    } else if (key === "science_astro" && isChild) {
+      cats = ["Khoa Học & Khám Phá", "Đồ Chơi & Mô Hình", "Sách & Truyện Thiếu Nhi"];
     }
 
     for (const c of cats) {
@@ -3790,6 +4425,9 @@ const PRACTICAL_CATEGORIES_SET = new Set([
   "đồ dùng & phụ kiện bé",
   "học tập & mỹ thuật",
   "du lịch & đời sống",
+  "cắm trại & dã ngoại",
+  "trồng cây & làm vườn",
+  "sổ tay & bullet journal",
 ]);
 
 const EX_BLOCKED_WORDS = [
@@ -3821,7 +4459,7 @@ const MALE_BLOCKED_WORDS = [
   "phấn mắt", "trang điểm", "dây chuyền nữ", "lắc tay", "bông tai",
   "hoa tai", "khuyên tai", "kẹp tóc", "cài tóc", "bờm tóc", "cài áo",
   "khăn lụa", "túi xách nữ", "ví nữ", "nước hoa nữ", "váy", "đầm",
-  "gấu bông", "hoa sáp", "chườm bụng", "bé gái",
+  "gấu bông", "hoa sáp", "chườm bụng", "bé gái", "mỹ phẩm",
 ];
 
 const MOTHER_BLOCKED_CATS = new Set([
@@ -3936,7 +4574,10 @@ function prepareGoalsForEvaluation(goals = null, cleanItems = [], searchQueries 
   const allowAdultModelsBase =
     occasionCode === "boys_day" ||
     matchedInterestKeys.includes("gaming") ||
-    matchedInterestKeys.includes("art_diy");
+    matchedInterestKeys.includes("art_diy") ||
+    matchedInterestKeys.includes("handmade") ||
+    matchedInterestKeys.includes("cinema_anime") ||
+    matchedInterestKeys.includes("boardgame_puzzle");
 
   // Chuẩn bị sẵn danh sách chặn theo recipient (đã lọc sẵn các từ được mở khóa bởi sở thích!)
   const segmentRule = SEGMENT_ISOLATION[recipientCode] || null;
@@ -4620,26 +5261,51 @@ async function queryFastDiverseProducts({
       buckets.get(item.category).push(item);
     }
 
-    const priorityTake = (catPredicate, maxTake) => {
+    const priorityTake = (catPredicate, maxTake, orderedNormCats = null) => {
       let taken = 0;
-      for (const [cat, bucket] of buckets.entries()) {
-        if (!catPredicate(normalizeKeyword(cat))) continue;
-        while (bucket.length > 0 && picked.length < targetCount && taken < maxTake && (catCounts.get(cat) || 0) < getMaxForCategory(cat)) {
-          const cand = bucket.shift();
-          if (usedIds.has(cand.row.id) || (cand.titleSig && usedSigs.has(cand.titleSig))) continue;
-          if ((subCounts.get(cand.subType) || 0) >= maxPerSubType) continue;
-          picked.push(materializeEntry(cand));
-          usedIds.add(cand.row.id);
-          if (cand.titleSig) usedSigs.add(cand.titleSig);
-          catCounts.set(cat, (catCounts.get(cat) || 0) + 1);
-          subCounts.set(cand.subType, (subCounts.get(cand.subType) || 0) + 1);
-          taken++;
+      const matchingCats = [];
+      for (const cat of buckets.keys()) {
+        if (catPredicate(normalizeKeyword(cat))) matchingCats.push(cat);
+      }
+      if (Array.isArray(orderedNormCats) && orderedNormCats.length > 0) {
+        const orderIdx = new Map(orderedNormCats.map((c, idx) => [c, idx]));
+        matchingCats.sort(
+          (a, b) =>
+            (orderIdx.has(normalizeKeyword(a)) ? orderIdx.get(normalizeKeyword(a)) : 999) -
+            (orderIdx.has(normalizeKeyword(b)) ? orderIdx.get(normalizeKeyword(b)) : 999)
+        );
+      }
+      // Round-robin: mỗi lượt lấy 1 sản phẩm từ mỗi nhóm sở thích khớp để kết hợp đa sở thích cân bằng!
+      let progress = true;
+      while (picked.length < targetCount && taken < maxTake && progress) {
+        progress = false;
+        for (const cat of matchingCats) {
+          if (picked.length >= targetCount || taken >= maxTake) break;
+          if ((catCounts.get(cat) || 0) >= getMaxForCategory(cat)) continue;
+          const bucket = buckets.get(cat);
+          while (bucket && bucket.length > 0) {
+            const cand = bucket.shift();
+            if (usedIds.has(cand.row.id) || (cand.titleSig && usedSigs.has(cand.titleSig))) continue;
+            if ((subCounts.get(cand.subType) || 0) >= maxPerSubType) continue;
+            picked.push(materializeEntry(cand));
+            usedIds.add(cand.row.id);
+            if (cand.titleSig) usedSigs.add(cand.titleSig);
+            catCounts.set(cat, (catCounts.get(cat) || 0) + 1);
+            subCounts.set(cand.subType, (subCounts.get(cand.subType) || 0) + 1);
+            taken++;
+            progress = true;
+            break;
+          }
         }
       }
     };
 
     if (interestCatNormSet.size > 0) {
-      priorityTake((cn) => interestCatNormSet.has(cn), Math.min(4, Math.ceil(targetCount * 0.55)));
+      priorityTake(
+        (cn) => interestCatNormSet.has(cn),
+        Math.min(Math.max(4, interestCatNormSet.size * 2), Math.ceil(targetCount * 0.7)),
+        goals?.interestCategories || []
+      );
     }
     if (isHolidayStrict) {
       priorityTake(

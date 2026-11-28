@@ -39,11 +39,26 @@ function isTrulyThematicCategory(nameNorm, category) {
   return false;
 }
 
+const SPECIALTY_PLATFORMS = new Set([
+  "boardgamevn",
+  "fanfan",
+  "tiemtaphoanhamay",
+  "mowgarden",
+  "vuoncayviet",
+  "petmart",
+  "thienmochuong",
+  "beecube",
+  "beemart",
+  "traviet",
+  "nhaccutienmanh",
+  "hobiverse",
+]);
+
 async function cleanCatalog() {
   const conn = await pool.getConnection();
   try {
     const [rows] = await conn.query(
-      "SELECT id, name, price, image, url, category FROM scraped_products ORDER BY id DESC"
+      "SELECT id, platform, name, price, image, url, category FROM scraped_products ORDER BY id DESC"
     );
     console.log(`=== DATA HYGIENE AUDIT: ${rows.length} rows ===`);
 
@@ -80,8 +95,10 @@ async function cleanCatalog() {
       }
       seenNameNorm.add(nameNorm);
 
-      // 3. Phân loại lại thuần túy theo tên sản phẩm (chỉ giữ holiday category nếu tên thực sự khớp chủ đề)
-      const hintCat = isTrulyThematicCategory(nameNorm, row.category) ? row.category : "";
+      // 3. Phân loại lại thuần túy theo tên sản phẩm (giữ category chuẩn từ holiday khớp tên hoặc từ cửa hàng chuyên biệt)
+      const isSpecialty = SPECIALTY_PLATFORMS.has(normalizeKeyword(row.platform));
+      const hintCat =
+        isSpecialty || isTrulyThematicCategory(nameNorm, row.category) ? row.category : "";
       const classified = classifyGiftProductByTitle(row.name, priceNum, hintCat);
 
       if (!classified.valid) {
@@ -93,7 +110,7 @@ async function cleanCatalog() {
         continue;
       }
 
-      if (classified.category && classified.category !== row.category) {
+      if (!isSpecialty && classified.category && classified.category !== row.category) {
         updates.push({ id: row.id, category: classified.category });
         recatCount++;
       }
