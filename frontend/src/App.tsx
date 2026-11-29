@@ -152,7 +152,7 @@ function App() {
     fetch(`${API_URL}/api/health`).catch(() => {});
   }, []);
 
-  // Đồng bộ số phản hồi người nhận gửi lại trên các Hộp Quà Kỷ Niệm của tài khoản
+  // Đồng bộ hoạt động (thả tim + phản hồi người nhận) trên các Hộp Quà Kỷ Niệm của tài khoản
   const fetchBoxReactionsSummary = useCallback(async () => {
     if (!token || !user) {
       setTotalBoxReactions(0);
@@ -160,6 +160,24 @@ function App() {
       return;
     }
     try {
+      // Tự động gắn các hộp quà vừa tạo trên trình duyệt này vào tài khoản (nếu chưa có user_id)
+      try {
+        const rawCodes = localStorage.getItem("giftai_created_box_codes");
+        const localCodes = rawCodes ? JSON.parse(rawCodes) : [];
+        if (Array.isArray(localCodes) && localCodes.length > 0) {
+          await fetch(`${API_URL}/api/memory-box/user/claim`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ shareCodes: localCodes }),
+          });
+        }
+      } catch {
+        // ignore auto-claim network errors
+      }
+
       const savedSeen = Number(
         localStorage.getItem(`giftai_seen_box_reactions_${user.id}`) || "0"
       );
@@ -171,15 +189,19 @@ function App() {
       const data = await res.json();
       if (data.success) {
         const total =
-          typeof data.totalReactions === "number"
-            ? data.totalReactions
-            : Array.isArray(data.boxes)
-              ? data.boxes.reduce(
-                  (acc: number, b: { reactions?: unknown[] }) =>
-                    acc + (Array.isArray(b.reactions) ? b.reactions.length : 0),
-                  0
-                )
-              : 0;
+          typeof data.totalActivity === "number"
+            ? data.totalActivity
+            : typeof data.totalReactions === "number"
+              ? data.totalReactions + Number(data.totalHearts || 0)
+              : Array.isArray(data.boxes)
+                ? data.boxes.reduce(
+                    (acc: number, b: { reactions?: unknown[]; hearts_count?: number }) =>
+                      acc +
+                      (Array.isArray(b.reactions) ? b.reactions.length : 0) +
+                      Number(b.hearts_count || 0),
+                    0
+                  )
+                : 0;
         setTotalBoxReactions(total);
       }
     } catch {
@@ -2070,6 +2092,7 @@ function App() {
             initialOccasion={occasion}
             initialRelationship={relationship}
             token={token}
+            onBoxCreated={() => fetchBoxReactionsSummary()}
             onOpenViewer={(code) => {
               setMemoryBoxModalOpen(false);
               setViewerShareCode(code);

@@ -1,5 +1,4 @@
 const express = require("express");
-const crypto = require("crypto");
 const pool = require("../db/mysql");
 const { authenticateUser, requireAuth } = require("../middleware/auth");
 const { askAI } = require("../services/aiManager");
@@ -13,6 +12,26 @@ function generateShareCode() {
     code += chars.charAt(Math.floor(Math.random() * chars.length));
   }
   return code;
+}
+
+function parseReactions(raw) {
+  try {
+    if (Array.isArray(raw)) return raw;
+    if (typeof raw === "string") {
+      const parsed = JSON.parse(raw || "[]");
+      return Array.isArray(parsed) ? parsed : [];
+    }
+    return [];
+  } catch {
+    return [];
+  }
+}
+
+function extractShareCode(input) {
+  if (!input || typeof input !== "string") return null;
+  const trimmed = input.trim();
+  const match = trimmed.toUpperCase().match(/MEM-[A-Z0-9]{4,12}/);
+  return match ? match[0] : null;
 }
 
 // =====================================================
@@ -95,10 +114,15 @@ router.post("/create", authenticateUser, async (req, res) => {
       [result.insertId]
     );
 
+    const createdBox = createdRows[0]
+      ? { ...createdRows[0], reactions: parseReactions(createdRows[0].reactions) }
+      : null;
+
     return res.json({
       success: true,
       shareCode,
-      box: createdRows[0],
+      linkedToAccount: Boolean(userId),
+      box: createdBox,
       message: "Tạo hộp quà kỷ niệm thành công!",
     });
   } catch (error) {
@@ -112,165 +136,7 @@ router.post("/create", authenticateUser, async (req, res) => {
 });
 
 // =====================================================
-// 2. LẤY CHI TIẾT HỘP QUÀ THEO SHARE CODE (CHO NGƯỜI NHẬN)
-// =====================================================
-router.get("/:shareCode", async (req, res) => {
-  try {
-    const { shareCode } = req.params;
-    const [rows] = await pool.query(
-      "SELECT * FROM memory_boxes WHERE share_code = ?",
-      [shareCode]
-    );
-
-    if (rows.length === 0) {
-      return res.status(404).json({
-        success: false,
-        message: "Không tìm thấy hộp quà kỷ niệm này hoặc liên kết đã hết hạn.",
-      });
-    }
-
-    const box = rows[0];
-    let reactions = [];
-    try {
-      reactions =
-        typeof box.reactions === "string"
-          ? JSON.parse(box.reactions || "[]")
-          : box.reactions || [];
-    } catch {
-      reactions = [];
-    }
-
-    return res.json({
-      success: true,
-      box: {
-        ...box,
-        reactions,
-      },
-    });
-  } catch (error) {
-    console.error("Get memory box error:", error);
-    return res.status(500).json({
-      success: false,
-      message: "Lỗi hệ thống khi tải hộp quà kỷ niệm.",
-      error: error.message,
-    });
-  }
-});
-
-// =====================================================
-// 3. GHI NHẬN MỞ HỘP QUÀ (UNBOX)
-// =====================================================
-router.post("/:shareCode/unbox", async (req, res) => {
-  try {
-    const { shareCode } = req.params;
-    await pool.query(
-      "UPDATE memory_boxes SET unboxed_count = unboxed_count + 1 WHERE share_code = ?",
-      [shareCode]
-    );
-
-    const [rows] = await pool.query(
-      "SELECT unboxed_count FROM memory_boxes WHERE share_code = ?",
-      [shareCode]
-    );
-
-    return res.json({
-      success: true,
-      unboxedCount: rows[0] ? rows[0].unboxed_count : 1,
-    });
-  } catch (error) {
-    console.error("Unbox error:", error);
-    return res.status(500).json({ success: false, error: error.message });
-  }
-});
-
-// =====================================================
-// 4. THẢ TIM CHO HỘP QUÀ
-// =====================================================
-router.post("/:shareCode/heart", async (req, res) => {
-  try {
-    const { shareCode } = req.params;
-    await pool.query(
-      "UPDATE memory_boxes SET hearts_count = hearts_count + 1 WHERE share_code = ?",
-      [shareCode]
-    );
-
-    const [rows] = await pool.query(
-      "SELECT hearts_count FROM memory_boxes WHERE share_code = ?",
-      [shareCode]
-    );
-
-    return res.json({
-      success: true,
-      heartsCount: rows[0] ? rows[0].hearts_count : 1,
-    });
-  } catch (error) {
-    console.error("Heart error:", error);
-    return res.status(500).json({ success: false, error: error.message });
-  }
-});
-
-// =====================================================
-// 5. NGƯỜI NHẬN GỬI LỜI CẢM ƠN / PHẢN HỒI (REACTION)
-// =====================================================
-router.post("/:shareCode/reaction", async (req, res) => {
-  try {
-    const { shareCode } = req.params;
-    const { fromName, text } = req.body;
-
-    if (!text || !text.trim()) {
-      return res.status(400).json({
-        success: false,
-        message: "Nội dung phản hồi không được để trống.",
-      });
-    }
-
-    const [rows] = await pool.query(
-      "SELECT sender_name, reactions FROM memory_boxes WHERE share_code = ?",
-      [shareCode]
-    );
-
-    if (rows.length === 0) {
-      return res.status(404).json({ success: false, message: "Hộp quà không tồn tại." });
-    }
-
-    let reactions = [];
-    try {
-      reactions =
-        typeof rows[0].reactions === "string"
-          ? JSON.parse(rows[0].reactions || "[]")
-          : rows[0].reactions || [];
-    } catch {
-      reactions = [];
-    }
-
-    const newReaction = {
-      id: Date.now(),
-      from: fromName ? fromName.trim() : "Người nhận",
-      text: text.trim(),
-      created_at: new Date().toISOString(),
-    };
-
-    reactions.push(newReaction);
-
-    await pool.query(
-      "UPDATE memory_boxes SET reactions = ? WHERE share_code = ?",
-      [JSON.stringify(reactions), shareCode]
-    );
-
-    const senderLabel = rows[0].sender_name || "người gửi";
-    return res.json({
-      success: true,
-      reactions,
-      message: `Đã gửi lời nhắn cảm ơn tới ${senderLabel}! ❤️`,
-    });
-  } catch (error) {
-    console.error("Add reaction error:", error);
-    return res.status(500).json({ success: false, error: error.message });
-  }
-});
-
-// =====================================================
-// 6. AI TẠO TÂM THƯ KỶ NIỆM TỰ ĐỘNG
+// 2. AI TẠO TÂM THƯ KỶ NIỆM TỰ ĐỘNG
 // =====================================================
 router.post("/generate-letter", async (req, res) => {
   try {
@@ -322,7 +188,6 @@ Yêu cầu:
     }
 
     if (!letterData || !letterData.letter) {
-      // Fallback thông minh dựa trên dịp
       if (occasion.toLowerCase().includes("yêu") || occasion.toLowerCase().includes("valentine")) {
         letterData = {
           title: `Gửi ${recipientName} thương yêu của ${senderName} ❤️`,
@@ -357,16 +222,13 @@ Yêu cầu:
 });
 
 // =====================================================
-// 7. LẤY DANH SÁCH HỘP QUÀ CỦA TÔI KÈM PHẢN HỒI NGƯỜI NHẬN (CHO NGƯỜI DÙNG ĐĂNG NHẬP)
+// 3. LẤY DANH SÁCH HỘP QUÀ CỦA TÔI KÈM HOẠT ĐỘNG & PHẢN HỒI
 // =====================================================
 router.get("/user/my-boxes", authenticateUser, requireAuth, async (req, res) => {
   try {
     const userId = req.user.id;
     const [rows] = await pool.query(
-      `SELECT id, share_code, title, occasion, sender_name, recipient_name,
-              milestone_type, milestone_date, letter_content, theme,
-              product_name, product_price, product_image, product_url,
-              unboxed_count, hearts_count, reactions, created_at
+      `SELECT *
        FROM memory_boxes
        WHERE user_id = ?
        ORDER BY created_at DESC`,
@@ -374,21 +236,20 @@ router.get("/user/my-boxes", authenticateUser, requireAuth, async (req, res) => 
     );
 
     let totalReactions = 0;
+    let totalHearts = 0;
+    let totalUnboxed = 0;
+
     const parsedBoxes = rows.map((row) => {
-      let reactions = [];
-      try {
-        reactions =
-          typeof row.reactions === "string"
-            ? JSON.parse(row.reactions || "[]")
-            : Array.isArray(row.reactions)
-              ? row.reactions
-              : [];
-      } catch {
-        reactions = [];
-      }
+      const reactions = parseReactions(row.reactions);
+      const hearts = Number(row.hearts_count || 0);
+      const unboxed = Number(row.unboxed_count || 0);
       totalReactions += reactions.length;
+      totalHearts += hearts;
+      totalUnboxed += unboxed;
       return {
         ...row,
+        hearts_count: hearts,
+        unboxed_count: unboxed,
         reactions,
       };
     });
@@ -396,6 +257,9 @@ router.get("/user/my-boxes", authenticateUser, requireAuth, async (req, res) => 
     return res.json({
       success: true,
       totalReactions,
+      totalHearts,
+      totalUnboxed,
+      totalActivity: totalReactions + totalHearts,
       boxes: parsedBoxes,
     });
   } catch (error) {
@@ -409,7 +273,84 @@ router.get("/user/my-boxes", authenticateUser, requireAuth, async (req, res) => 
 });
 
 // =====================================================
-// 8. XÓA HỘP QUÀ CỦA NGƯỜI DÙNG
+// 4. ĐỒNG BỘ / GẮN HỘP QUÀ CŨ (CHƯA CÓ USER_ID) VÀO TÀI KHOẢN
+// =====================================================
+router.post("/user/claim", authenticateUser, requireAuth, async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const rawInputs = [];
+    if (typeof req.body?.shareCode === "string") {
+      rawInputs.push(req.body.shareCode);
+    }
+    if (Array.isArray(req.body?.shareCodes)) {
+      for (const item of req.body.shareCodes) {
+        if (typeof item === "string") rawInputs.push(item);
+      }
+    }
+
+    const uniqueCodes = Array.from(
+      new Set(rawInputs.map(extractShareCode).filter(Boolean))
+    ).slice(0, 50);
+
+    if (uniqueCodes.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Mã hoặc liên kết hộp quà không hợp lệ (VD: MEM-ABC123).",
+      });
+    }
+
+    const claimedCodes = [];
+    const alreadyOwnedCodes = [];
+    const notFoundCodes = [];
+    const ownedByOtherCodes = [];
+
+    for (const code of uniqueCodes) {
+      const [rows] = await pool.query(
+        "SELECT id, user_id FROM memory_boxes WHERE share_code = ?",
+        [code]
+      );
+      if (rows.length === 0) {
+        notFoundCodes.push(code);
+        continue;
+      }
+      const row = rows[0];
+      if (row.user_id === null || row.user_id === undefined) {
+        const [updateRes] = await pool.query(
+          "UPDATE memory_boxes SET user_id = ? WHERE id = ? AND user_id IS NULL",
+          [userId, row.id]
+        );
+        if (updateRes.affectedRows > 0) {
+          claimedCodes.push(code);
+        } else {
+          alreadyOwnedCodes.push(code);
+        }
+      } else if (Number(row.user_id) === Number(userId)) {
+        alreadyOwnedCodes.push(code);
+      } else {
+        ownedByOtherCodes.push(code);
+      }
+    }
+
+    return res.json({
+      success: true,
+      claimedCount: claimedCodes.length,
+      claimedCodes,
+      alreadyOwnedCodes,
+      notFoundCodes,
+      ownedByOtherCodes,
+    });
+  } catch (error) {
+    console.error("Claim memory box error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Không thể gắn hộp quà vào tài khoản lúc này.",
+      error: error.message,
+    });
+  }
+});
+
+// =====================================================
+// 5. XÓA HỘP QUÀ CỦA NGƯỜI DÙNG
 // =====================================================
 router.delete("/user/my-boxes/:id", authenticateUser, requireAuth, async (req, res) => {
   try {
@@ -439,6 +380,150 @@ router.delete("/user/my-boxes/:id", authenticateUser, requireAuth, async (req, r
       message: "Lỗi hệ thống khi xóa hộp quà.",
       error: error.message,
     });
+  }
+});
+
+// =====================================================
+// 6. LẤY CHI TIẾT HỘP QUÀ THEO SHARE CODE (CHO NGƯỜI NHẬN)
+// =====================================================
+router.get("/:shareCode", async (req, res) => {
+  try {
+    const { shareCode } = req.params;
+    const [rows] = await pool.query(
+      "SELECT * FROM memory_boxes WHERE share_code = ?",
+      [shareCode]
+    );
+
+    if (rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Không tìm thấy hộp quà kỷ niệm này hoặc liên kết đã hết hạn.",
+      });
+    }
+
+    const box = rows[0];
+    const reactions = parseReactions(box.reactions);
+
+    return res.json({
+      success: true,
+      box: {
+        ...box,
+        hearts_count: Number(box.hearts_count || 0),
+        unboxed_count: Number(box.unboxed_count || 0),
+        reactions,
+      },
+    });
+  } catch (error) {
+    console.error("Get memory box error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Lỗi hệ thống khi tải hộp quà kỷ niệm.",
+      error: error.message,
+    });
+  }
+});
+
+// =====================================================
+// 7. GHI NHẬN MỞ HỘP QUÀ (UNBOX)
+// =====================================================
+router.post("/:shareCode/unbox", async (req, res) => {
+  try {
+    const { shareCode } = req.params;
+    await pool.query(
+      "UPDATE memory_boxes SET unboxed_count = unboxed_count + 1 WHERE share_code = ?",
+      [shareCode]
+    );
+
+    const [rows] = await pool.query(
+      "SELECT unboxed_count FROM memory_boxes WHERE share_code = ?",
+      [shareCode]
+    );
+
+    return res.json({
+      success: true,
+      unboxedCount: rows[0] ? Number(rows[0].unboxed_count || 0) : 1,
+    });
+  } catch (error) {
+    console.error("Unbox error:", error);
+    return res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// =====================================================
+// 8. THẢ TIM CHO HỘP QUÀ
+// =====================================================
+router.post("/:shareCode/heart", async (req, res) => {
+  try {
+    const { shareCode } = req.params;
+    await pool.query(
+      "UPDATE memory_boxes SET hearts_count = hearts_count + 1 WHERE share_code = ?",
+      [shareCode]
+    );
+
+    const [rows] = await pool.query(
+      "SELECT hearts_count FROM memory_boxes WHERE share_code = ?",
+      [shareCode]
+    );
+
+    return res.json({
+      success: true,
+      heartsCount: rows[0] ? Number(rows[0].hearts_count || 0) : 1,
+    });
+  } catch (error) {
+    console.error("Heart error:", error);
+    return res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// =====================================================
+// 9. NGƯỜI NHẬN GỬI LỜI CẢM ƠN / PHẢN HỒI (REACTION)
+// =====================================================
+router.post("/:shareCode/reaction", async (req, res) => {
+  try {
+    const { shareCode } = req.params;
+    const { fromName, text } = req.body;
+
+    if (!text || !text.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Nội dung phản hồi không được để trống.",
+      });
+    }
+
+    const [rows] = await pool.query(
+      "SELECT sender_name, reactions FROM memory_boxes WHERE share_code = ?",
+      [shareCode]
+    );
+
+    if (rows.length === 0) {
+      return res.status(404).json({ success: false, message: "Hộp quà không tồn tại." });
+    }
+
+    const reactions = parseReactions(rows[0].reactions);
+
+    const newReaction = {
+      id: Date.now(),
+      from: fromName ? fromName.trim() : "Người nhận",
+      text: text.trim(),
+      created_at: new Date().toISOString(),
+    };
+
+    reactions.push(newReaction);
+
+    await pool.query(
+      "UPDATE memory_boxes SET reactions = ? WHERE share_code = ?",
+      [JSON.stringify(reactions), shareCode]
+    );
+
+    const senderLabel = rows[0].sender_name || "người gửi";
+    return res.json({
+      success: true,
+      reactions,
+      message: `Đã gửi lời nhắn cảm ơn tới ${senderLabel}! ❤️`,
+    });
+  } catch (error) {
+    console.error("Add reaction error:", error);
+    return res.status(500).json({ success: false, error: error.message });
   }
 });
 

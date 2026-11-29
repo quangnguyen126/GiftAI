@@ -96,7 +96,7 @@
   color: #64748b;
 }
 
-.close-btn {
+.memory-box-modal .close-btn {
   background: #f1f5f9;
   border: none;
   border-radius: 50%;
@@ -110,7 +110,7 @@
   transition: all 0.2s;
 }
 
-.close-btn:hover {
+.memory-box-modal .close-btn:hover {
   background: #e2e8f0;
   color: #0f172a;
 }
@@ -170,21 +170,24 @@
   padding: 1.25rem;
 }
 
-.section-heading {
+.memory-box-modal .section-heading {
   margin: 0 0 1rem;
   font-size: 0.95rem;
   font-weight: 700;
   color: #1e293b;
   display: flex;
   align-items: center;
+  justify-content: flex-start;
+  text-align: left;
+  max-width: none;
   gap: 0.5rem;
 }
 
-.form-group {
+.memory-box-modal .form-group {
   margin-bottom: 0.85rem;
 }
 
-.form-group label {
+.memory-box-modal .form-group label {
   display: block;
   font-size: 0.825rem;
   font-weight: 600;
@@ -1099,7 +1102,7 @@
   margin-top: 0.5rem;
 }
 
-.secondary-btn {
+.memory-box-modal .secondary-btn {
   background: #f1f5f9;
   border: 1px solid #cbd5e1;
   border-radius: 10px;
@@ -1110,7 +1113,7 @@
   cursor: pointer;
 }
 
-.primary-btn {
+.memory-box-modal .primary-btn {
   background: #e11d48;
   border: none;
   border-radius: 10px;

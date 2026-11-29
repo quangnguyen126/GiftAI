@@ -27,6 +27,21 @@ interface MemoryBoxModalProps {
   initialRelationship?: string;
   token?: string | null;
   onOpenViewer?: (shareCode: string) => void;
+  onBoxCreated?: (box: MemoryBox) => void;
+}
+
+const CREATED_BOX_CODES_KEY = "giftai_created_box_codes";
+
+function rememberCreatedBoxCode(shareCode?: string) {
+  if (!shareCode) return;
+  try {
+    const raw = localStorage.getItem(CREATED_BOX_CODES_KEY);
+    const prev: string[] = raw ? JSON.parse(raw) : [];
+    const next = Array.from(new Set([shareCode, ...(Array.isArray(prev) ? prev : [])])).slice(0, 50);
+    localStorage.setItem(CREATED_BOX_CODES_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage errors
+  }
 }
 
 const THEMES = [
@@ -105,6 +120,7 @@ export function MemoryBoxModal({
   initialRelationship,
   token,
   onOpenViewer,
+  onBoxCreated,
 }: MemoryBoxModalProps) {
   const storyCardRef = useRef<HTMLDivElement | null>(null);
 
@@ -263,7 +279,9 @@ export function MemoryBoxModal({
 
       const data = await res.json();
       if (data.success && data.box) {
+        rememberCreatedBoxCode(data.box.share_code || data.shareCode);
         setCreatedBox(data.box);
+        if (onBoxCreated) onBoxCreated(data.box);
         showToast("🎉 Hộp quà kỷ niệm đã được tạo thành công! Hãy chia sẻ ngay.");
       } else {
         showToast(`⚠️ ${data.message || "Không thể tạo hộp quà."}`);
@@ -402,7 +420,13 @@ export function MemoryBoxModal({
                   <h3 className="success-title">Hộp Quà Kỷ Niệm Của Bạn Đã Sẵn Sàng!</h3>
                   <p className="success-desc">
                     Người nhận sẽ được trải nghiệm mở hộp quà 3D, đếm ngược ngày kỷ niệm và bức tâm thư cảm động.
+                    {" "}Mã hộp quà: <strong>{createdBox.share_code}</strong>
                   </p>
+                  {!token && (
+                    <p className="success-desc" style={{ marginTop: "4px", color: "#be123c", fontWeight: 600 }}>
+                      💡 Hãy đăng nhập tài khoản GiftAI để tự động đồng bộ hộp quà này và nhận thông báo khi người nhận thả tim hoặc gửi phản hồi!
+                    </p>
+                  )}
                 </div>
               </div>
 

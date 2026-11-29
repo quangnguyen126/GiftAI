@@ -554,3 +554,148 @@
 .reply-open-box-btn:hover {
   background: #1e293b;
 }
+
+/* CLAIM OLD BOX & ACTIVITY TIMELINE */
+.claim-box-bar {
+  background: #f8fafc;
+  border: 1px dashed #fda4af;
+  border-radius: 14px;
+  padding: 0.85rem 1rem;
+  margin-bottom: 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.claim-box-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  font-size: 0.82rem;
+  color: #475569;
+  line-height: 1.45;
+}
+
+.claim-box-label code {
+  background: #ffe4e6;
+  color: #be123c;
+  padding: 0.1rem 0.35rem;
+  border-radius: 5px;
+  font-weight: 700;
+}
+
+.claim-box-row {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.claim-box-input {
+  flex: 1;
+  min-width: 220px;
+  padding: 0.55rem 0.85rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  font-size: 0.84rem;
+  color: #0f172a;
+  background: #ffffff;
+}
+
+.claim-box-input:focus {
+  outline: none;
+  border-color: #e11d48;
+  box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.12);
+}
+
+.claim-box-submit-btn {
+  background: #0f172a;
+  color: #ffffff;
+  border: none;
+  border-radius: 10px;
+  padding: 0.55rem 1rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.claim-box-submit-btn:hover {
+  background: #1e293b;
+}
+
+.claim-box-submit-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.my-boxes-error-banner {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  border-radius: 12px;
+  padding: 0.75rem 1rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin-bottom: 1rem;
+}
+
+.activity-summary-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  margin-bottom: 0.5rem;
+}
+
+.activity-section-heading {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #475569;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.activity-event-card {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 0.85rem 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.activity-event-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.activity-event-title {
+  font-size: 0.9rem;
+  color: #0f172a;
+}
+
+.activity-recipient-tag {
+  font-size: 0.8rem;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.activity-event-metrics {
+  display: flex;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 640px) {
+  .my-boxes-actions-bar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.65rem;
+  }
+  .my-boxes-bar-btns {
+    flex-wrap: wrap;
+  }
+}
