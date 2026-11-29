@@ -81,8 +81,106 @@
 
 .viewer-theme-luxury .top-nav-btn,
 .viewer-theme-festive .top-nav-btn {
-  background: rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+}
+
+.viewer-theme-luxury .top-nav-btn:hover,
+.viewer-theme-festive .top-nav-btn:hover {
+  background: rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+}
+
+/* Đảm bảo độ tương phản cao trên các theme nền tối (Luxury & Festive) */
+.viewer-theme-luxury h1,
+.viewer-theme-luxury h2,
+.viewer-theme-luxury h3,
+.viewer-theme-luxury h4,
+.viewer-theme-festive h1,
+.viewer-theme-festive h2,
+.viewer-theme-festive h3,
+.viewer-theme-festive h4 {
+  color: #ffffff;
+}
+
+.viewer-theme-luxury .celebration-badge,
+.viewer-theme-festive .celebration-badge {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fde68a;
+  border: 1px solid rgba(253, 230, 138, 0.35);
+}
+
+.viewer-theme-luxury .celebration-subtitle,
+.viewer-theme-festive .celebration-subtitle,
+.viewer-theme-luxury .counter-love-note,
+.viewer-theme-festive .counter-love-note,
+.viewer-theme-luxury .hearts-hint,
+.viewer-theme-festive .hearts-hint,
+.viewer-theme-luxury .viewer-viral-footer p,
+.viewer-theme-festive .viewer-viral-footer p {
+  color: rgba(255, 255, 255, 0.92);
+  opacity: 1;
+}
+
+.viewer-theme-luxury .milestone-counter-display,
+.viewer-theme-festive .milestone-counter-display {
+  background: rgba(255, 255, 255, 0.08);
   border-color: rgba(255, 255, 255, 0.2);
+}
+
+.viewer-theme-luxury .counter-digits,
+.viewer-theme-festive .counter-digits {
+  color: #fde047;
+  text-shadow: 0 4px 18px rgba(250, 204, 21, 0.28);
+}
+
+.viewer-theme-luxury .counter-unit,
+.viewer-theme-festive .counter-unit {
+  color: #ffffff;
+}
+
+.viewer-theme-luxury .gift-card-badge,
+.viewer-theme-festive .gift-card-badge {
+  color: #fde68a;
+}
+
+.viewer-theme-luxury .gift-card-price,
+.viewer-theme-festive .gift-card-price {
+  color: #fda4af;
+}
+
+.viewer-theme-luxury .gift-card-shop-link,
+.viewer-theme-festive .gift-card-shop-link {
+  background: linear-gradient(135deg, #f43f5e, #e11d48);
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(244, 63, 94, 0.35);
+}
+
+.viewer-theme-luxury .gift-card-shop-link:hover,
+.viewer-theme-festive .gift-card-shop-link:hover {
+  background: linear-gradient(135deg, #fb7185, #f43f5e);
+}
+
+.viewer-theme-luxury .reaction-bubble,
+.viewer-theme-festive .reaction-bubble {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #f8fafc;
+}
+
+.viewer-theme-luxury .reaction-author,
+.viewer-theme-festive .reaction-author {
+  color: #fde68a;
+}
+
+.viewer-theme-luxury .letter-parchment-card h1,
+.viewer-theme-luxury .letter-parchment-card h2,
+.viewer-theme-luxury .letter-parchment-card h3,
+.viewer-theme-festive .letter-parchment-card h1,
+.viewer-theme-festive .letter-parchment-card h2,
+.viewer-theme-festive .letter-parchment-card h3 {
+  color: #292524;
 }
 
 .top-nav-btn.create-btn {
@@ -643,6 +741,7 @@
   border-radius: 10px;
   border: 1px solid rgba(0, 0, 0, 0.15);
   background: #ffffff;
+  color: #0f172a;
   font-size: 0.85rem;
 }
 
@@ -657,6 +756,7 @@
   border-radius: 10px;
   border: 1px solid rgba(0, 0, 0, 0.15);
   background: #ffffff;
+  color: #0f172a;
   font-size: 0.9rem;
 }
 
