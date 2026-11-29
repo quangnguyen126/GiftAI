@@ -77,6 +77,10 @@ const SPECIALTY_PLATFORMS = new Set([
   "legendary",
   "gauteddy",
   "bitis",
+  "sweelee",
+  "pianofingers",
+  "lining",
+  "supersports",
 ]);
 
 function decodeHtmlEntities(str) {

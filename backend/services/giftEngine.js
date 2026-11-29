@@ -294,6 +294,16 @@ function getProductSubType(nameNorm, categoryNorm) {
   if (nameNorm.includes("harmonica")) return "harmonica";
   if (nameNorm.includes("kalimba")) return "kalimba";
   if (nameNorm.includes("ukulele")) return "ukulele";
+  if (nameNorm.includes("guitar") || nameNorm.includes("ghi ta")) {
+    if (nameNorm.includes("capo") || nameNorm.includes("tuner") || nameNorm.includes("lên dây") || nameNorm.includes("bao đàn") || nameNorm.includes("giá đỡ")) {
+      return "instrument_acc";
+    }
+    return "guitar";
+  }
+  if (nameNorm.includes("piano") || nameNorm.includes("organ") || nameNorm.includes("melodion")) return "piano_organ";
+  if (nameNorm.includes("violin")) return "violin";
+  if (nameNorm.includes("cajon") || nameNorm.includes("sáo trúc") || nameNorm.includes("sáo recorder") || nameNorm.includes("xylophone")) return "drum_flute";
+  if (nameNorm.includes("capo") || nameNorm.includes("máy lên dây") || nameNorm.includes("tuner") || nameNorm.includes("giá đỡ đàn") || nameNorm.includes("bao đàn") || nameNorm.includes("metronome")) return "instrument_acc";
   if (nameNorm.includes("đĩa than") || nameNorm.includes("vinyl")) return "dia_than";
   if (nameNorm.includes("máy nghe nhạc")) return "may_nghe_nhac";
   if (nameNorm.includes("matcha") || nameNorm.includes("chasen")) return "matcha";
@@ -563,6 +573,14 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
     "vệ sinh giày",
     "lót giày",
     "dây giày",
+    "dây cáp âm thanh",
+    "cáp âm thanh",
+    "jack chuyển",
+    "dây tín hiệu",
+    "cáp tín hiệu",
+    "cáp micro",
+    "dây nối micro",
+    "cáp nối âm thanh",
   ];
 
   for (const pat of JUNK_OR_NONGIFT_PATTERNS) {
@@ -1049,24 +1067,40 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
 
   // 5.6. Nhóm Âm Nhạc & Nhạc Cụ
   if (
-    n.includes("kalimba") ||
-    n.includes("ukulele") ||
-    n.includes("harmonica") ||
-    n.includes("xylophone") ||
-    n.includes("đàn organ") ||
-    n.includes("melodion") ||
-    n.includes("đàn piano") ||
-    n.includes("đĩa than") ||
-    n.includes("vinyl") ||
-    n.includes("micro karaoke") ||
-    n.includes("nhạc cụ") ||
-    n.includes("đàn guitar") ||
-    existingCategory === "Âm Nhạc & Nhạc Cụ"
+    !n.includes("tai nghe") &&
+    !n.includes("dây cáp") &&
+    (n.includes("kalimba") ||
+      n.includes("ukulele") ||
+      n.includes("harmonica") ||
+      n.includes("xylophone") ||
+      n.includes("đàn organ") ||
+      n.includes("melodion") ||
+      n.includes("đàn piano") ||
+      n.includes("piano điện") ||
+      n.includes("đàn violin") ||
+      n.includes("trống cajon") ||
+      n.includes("trống điện tử") ||
+      n.includes("sáo trúc") ||
+      n.includes("sáo recorder") ||
+      n.includes("capo") ||
+      n.includes("máy lên dây") ||
+      n.includes("giá đỡ đàn") ||
+      n.includes("bao đàn") ||
+      n.includes("metronome") ||
+      n.includes("máy đếm nhịp") ||
+      n.includes("đĩa than") ||
+      n.includes("vinyl") ||
+      n.includes("micro karaoke") ||
+      n.includes("nhạc cụ") ||
+      n.includes("đàn guitar") ||
+      n.includes("guitar acoustic") ||
+      n.includes("guitar classic") ||
+      existingCategory === "Âm Nhạc & Nhạc Cụ")
   ) {
     return {
       valid: true,
       category: "Âm Nhạc & Nhạc Cụ",
-      tags: "âm nhạc nghe nhạc nhạc cụ kalimba ukulele harmonica guitar organ đĩa than vinyl micro karaoke thư giãn",
+      tags: "âm nhạc chơi đàn đánh đàn nhạc cụ guitar ukulele kalimba harmonica piano organ violin trống cajon sáo capo tuner thư giãn",
     };
   }
 
@@ -2756,17 +2790,73 @@ const INTEREST_PROFILES = {
     ],
     label: "Công nghệ",
   },
+  instruments: {
+    triggers: [
+      "chơi đàn",
+      "đánh đàn",
+      "tập đàn",
+      "học đàn",
+      "thích đàn",
+      "mê đàn",
+      "nhạc cụ",
+      "guitar",
+      "ghi ta",
+      "ukulele",
+      "kalimba",
+      "piano",
+      "organ",
+      "violin",
+      "harmonica",
+      "melodion",
+      "xylophone",
+      "trống cajon",
+      "đánh trống",
+      "chơi trống",
+      "thổi sáo",
+      "sáo trúc",
+      "capo",
+    ],
+    wordTriggers: ["đàn", "sáo"],
+    categories: ["Âm Nhạc & Nhạc Cụ"],
+    items: [
+      "đàn guitar acoustic cho người mới",
+      "đàn ukulele gỗ soprano concert",
+      "đàn kalimba 17 phím gỗ tự nhiên",
+      "đàn organ piano điện tử mini",
+      "kèn harmonica 10 lỗ 24 lỗ",
+      "capo kẹp đàn guitar máy lên dây tuner",
+      "bao đàn guitar giá đỡ đàn chữ a",
+      "đàn violin sáo trúc trống cajon",
+    ],
+    unblockWords: [
+      "đàn",
+      "guitar",
+      "ghi ta",
+      "ukulele",
+      "kalimba",
+      "piano",
+      "organ",
+      "violin",
+      "harmonica",
+      "melodion",
+      "xylophone",
+      "trống",
+      "cajon",
+      "sáo",
+      "capo",
+      "tuner",
+      "nhạc cụ",
+      "bao đàn",
+      "giá đỡ đàn",
+    ],
+    label: "Chơi đàn & Nhạc cụ",
+  },
   music: {
     triggers: [
       "âm nhạc",
       "nghe nhạc",
       "ca hát",
       "karaoke",
-      "nhạc cụ",
-      "guitar",
-      "ukulele",
-      "kalimba",
-      "harmonica",
       "đĩa than",
       "vinyl",
       "máy nghe nhạc",
@@ -2779,12 +2869,10 @@ const INTEREST_PROFILES = {
     items: [
       "tai nghe chụp tai nghe nhạc",
       "loa bluetooth cổ điển vintage",
-      "đàn kalimba 17 phím",
-      "đàn ukulele",
-      "kèn harmonica",
       "đĩa than vinyl",
       "máy nghe nhạc mp3",
       "micro karaoke bluetooth",
+      "đàn kalimba 17 phím",
     ],
     unblockWords: ["tai nghe", "loa bluetooth", "loa", "nhạc", "karaoke", "kalimba", "ukulele", "harmonica", "vinyl", "đĩa than", "máy nghe nhạc"],
     label: "Âm nhạc & Nghe nhạc",
@@ -2797,6 +2885,17 @@ const INTEREST_PROFILES = {
       "cầu lông",
       "pickleball",
       "bóng đá",
+      "đá bóng",
+      "đá banh",
+      "bóng rổ",
+      "bóng bàn",
+      "bóng chuyền",
+      "tennis",
+      "trượt ván",
+      "patin",
+      "skateboard",
+      "boxing",
+      "võ thuật",
       "chạy bộ",
       "marathon",
       "đạp xe",
@@ -3667,9 +3766,70 @@ function evaluateAnimalSpeciesMatch(nameLower, requestedSpecies) {
   return { matched, excluded: false, softPenalty, matchedLabel };
 }
 
+const INSTRUMENT_SUB_PROFILES = {
+  guitar: ["guitar", "ghi ta", "capo", "bao đàn", "giá đỡ đàn"],
+  ukulele: ["ukulele"],
+  kalimba: ["kalimba"],
+  piano: ["piano", "organ", "melodion"],
+  harmonica: ["harmonica"],
+  violin: ["violin"],
+  drum: ["cajon", "trống điện", "trống gõ", "trống jazz"],
+  flute: ["sáo trúc", "sáo recorder", "sáo tiêu"],
+};
+
+function cleanInstrumentMatchText(text) {
+  return String(text || "")
+    .replace(/đàn\s*ông|đàn\s*bà|đàn\s*anh|đàn\s*em|đàn\s*chị|trống\s*rỗng|túi\s*trống|trống\s*đồng|sáo\s*rỗng/g, " ");
+}
+
+function extractRequestedInstruments(fullText) {
+  const cleaned = cleanInstrumentMatchText(fullText);
+  const res = [];
+  if (cleaned.includes("guitar") || cleaned.includes("ghi ta")) res.push("guitar");
+  if (cleaned.includes("ukulele")) res.push("ukulele");
+  if (cleaned.includes("kalimba")) res.push("kalimba");
+  if (cleaned.includes("piano") || cleaned.includes("organ") || cleaned.includes("melodion")) res.push("piano");
+  if (cleaned.includes("harmonica")) res.push("harmonica");
+  if (cleaned.includes("violin")) res.push("violin");
+  if (cleaned.includes("cajon") || cleaned.includes("đánh trống") || cleaned.includes("chơi trống")) res.push("drum");
+  if (cleaned.includes("thổi sáo") || cleaned.includes("sáo trúc") || hasWholeWord(cleaned, "sáo")) res.push("flute");
+  return res;
+}
+
+const ACTUAL_INSTRUMENT_RE =
+  /(đàn\s|guitar|ghi ta|ukulele|kalimba|piano|organ|violin|harmonica|melodion|xylophone|cajon|trống điện|trống gõ|sáo trúc|sáo recorder|capo|máy lên dây|tuner|giá đỡ đàn|bao đàn|metronome|máy đếm nhịp|nhạc cụ)/;
+
+const NON_INSTRUMENT_AUDIO_RE =
+  /(tai nghe|headset|earphone|máy nghe nhạc|mp3|dây cáp|cáp âm thanh|jack |soundcard|bộ chuyển đổi|loa bluetooth|loa mini|loa kéo)/;
+
+function evaluateInstrumentMatch(nameLower, requestedInstruments, isInstrumentQuery, alsoMusic) {
+  if (!isInstrumentQuery) {
+    return { matched: false, exactSub: false, excluded: false };
+  }
+  const isActual = ACTUAL_INSTRUMENT_RE.test(nameLower) && !NON_INSTRUMENT_AUDIO_RE.test(nameLower);
+  if (!alsoMusic && NON_INSTRUMENT_AUDIO_RE.test(nameLower)) {
+    return { matched: false, exactSub: false, excluded: true };
+  }
+  if (!isActual) {
+    return { matched: false, exactSub: false, excluded: false };
+  }
+  let exactSub = false;
+  if (requestedInstruments && requestedInstruments.length > 0) {
+    for (const sub of requestedInstruments) {
+      const terms = INSTRUMENT_SUB_PROFILES[sub] || [];
+      if (terms.some((t) => nameLower.includes(t))) {
+        exactSub = true;
+        break;
+      }
+    }
+  }
+  return { matched: true, exactSub, excluded: false };
+}
+
 function extractUserInterests(fullText, recipientCode, effectiveGender) {
   const isChild = ["child_girl", "child_boy", "kids"].includes(recipientCode);
   const requestedSpecies = extractAnimalSpecies(fullText);
+  const requestedInstruments = extractRequestedInstruments(fullText);
   const matchedKeys = [];
   const interestCategories = new Set();
   const interestCategoriesOriginal = [];
@@ -3686,10 +3846,13 @@ function extractUserInterests(fullText, recipientCode, effectiveGender) {
       textForMatch = fullText.replace(/board\s*game/g, " ");
     } else if (key === "pets") {
       textForMatch = cleanAnimalMatchText(fullText);
+    } else if (key === "instruments") {
+      textForMatch = cleanInstrumentMatchText(fullText);
     }
 
     const hit =
       (key === "pets" && requestedSpecies.length > 0) ||
+      (key === "instruments" && requestedInstruments.length > 0) ||
       prof.triggers.some((t) => textForMatch.includes(t)) ||
       (prof.wordTriggers || []).some((w) => hasWholeWord(textForMatch, w));
 
@@ -3759,6 +3922,7 @@ function extractUserInterests(fullText, recipientCode, effectiveGender) {
   return {
     matchedKeys,
     requestedSpecies,
+    requestedInstruments,
     interestCategories: Array.from(interestCategories),
     interestCategoriesOriginal: Array.from(new Set(interestCategoriesOriginal)),
     interestUnblockWords: Array.from(interestUnblockWords),
@@ -5070,6 +5234,14 @@ function detectGiftGoals({
   if (userInterests.matchedKeys.length > 0) {
     goalCategories = [...userInterests.interestCategoriesOriginal, ...goalCategories];
     goalItems = [...userInterests.interestItems, ...goalItems];
+    if (userInterests.matchedKeys.includes("instruments")) {
+      goalSearchQueries = [
+        "đàn guitar acoustic cho người mới",
+        "đàn ukulele gỗ soprano",
+        "đàn kalimba 17 phím gỗ",
+        "kèn harmonica đàn organ",
+      ];
+    }
   }
 
   // Ưu tiên món đồ người dùng nêu đích danh
@@ -5132,6 +5304,7 @@ function detectGiftGoals({
     forbiddenTerms,
     matchedInterestKeys: userInterests.matchedKeys,
     requestedSpecies: userInterests.requestedSpecies || [],
+    requestedInstruments: userInterests.requestedInstruments || [],
     interestCategories: userInterests.interestCategories,
     interestUnblockWords: userInterests.interestUnblockWords,
     interestItems: userInterests.interestItems,
@@ -5228,6 +5401,7 @@ const MALE_BLOCKED_WORDS = [
   "khăn lụa", "túi xách nữ", "túi tote nữ", "ví nữ", "nước hoa nữ", "váy", "đầm",
   "gấu bông", "hoa sáp", "chườm bụng", "bé gái", "mỹ phẩm",
   "cho bé", "trẻ em", "mầm non",
+  "disney princess", "công chúa", "barbie", "elsa", "búp bê",
   "vườn hoa", "hoa hồng", "hoa tulip", "hoa lily", "lối hoa", "biển hoa",
   "cánh đồng hoa", "hoa cỏ", "hoa khô", "hoa len", "bình hoa", "hoa hướng dương",
   "thiệp giấy xoắn", "thiệp sinh nhật",
@@ -5426,6 +5600,9 @@ function prepareGoalsForEvaluation(goals = null, cleanItems = [], searchQueries 
     interestCatSet,
     hasUserInterest,
     requestedSpecies: Array.isArray(goals?.requestedSpecies) ? goals.requestedSpecies : [],
+    requestedInstruments: Array.isArray(goals?.requestedInstruments) ? goals.requestedInstruments : [],
+    isInstrumentQuery: matchedInterestKeys.includes("instruments"),
+    alsoMusicQuery: matchedInterestKeys.includes("music"),
     baseAllowLampOrGaming: Boolean(goals?.allowLampOrGaming),
     allowAdultModelsBase,
     hasExplicit,
@@ -5490,9 +5667,20 @@ function evaluateProductPrepared(row, p) {
     }
   }
 
+  const instrumentEval = p.isInstrumentQuery
+    ? evaluateInstrumentMatch(nameLower, p.requestedInstruments, p.isInstrumentQuery, p.alsoMusicQuery)
+    : { matched: false, exactSub: false, excluded: false };
+
+  if (p.isInstrumentQuery) {
+    if (instrumentEval.excluded) return FAIL_RESULT;
+    if (catLower === "âm nhạc & nhạc cụ" && !instrumentEval.matched && !p.alsoMusicQuery) {
+      return FAIL_RESULT;
+    }
+  }
+
   const isInterestCategory = p.hasUserInterest && p.interestCatSet.has(catLower);
   const allowLampOrGaming =
-    p.baseAllowLampOrGaming || isInterestCategory || speciesEval.matched;
+    p.baseAllowLampOrGaming || isInterestCategory || speciesEval.matched || instrumentEval.matched;
 
   if (!allowLampOrGaming && !p.isHalloween) {
     if (
@@ -5730,6 +5918,12 @@ function evaluateProductPrepared(row, p) {
     relevance -= 65;
   }
 
+  if (instrumentEval.matched) {
+    relevance += 120 + (instrumentEval.exactSub ? 60 : 0);
+  } else if (p.isInstrumentQuery) {
+    relevance -= 70;
+  }
+
   if (isInterestCategory) relevance += 55;
   if (p.hasUserInterest && p.normInterestItems.length > 0) {
     for (let i = 0; i < p.normInterestItems.length; i++) {
@@ -5789,9 +5983,11 @@ function evaluateProductPrepared(row, p) {
 
   const reasonText = speciesEval.matched
     ? `Món quà chủ đề "${speciesEval.matchedLabel}" thuộc nhóm "${effectiveCategory}", rất hợp để ${p.contextPhrase}.`
-    : effectiveCategory && effectiveCategory !== "Product"
-      ? `Món quà thuộc nhóm "${effectiveCategory}" nổi bật, rất hợp để ${p.contextPhrase}.`
-      : `Lựa chọn quà tặng ý nghĩa, phù hợp để ${p.contextPhrase}.`;
+    : instrumentEval.matched
+      ? `Nhạc cụ & phụ kiện chơi đàn nổi bật trong nhóm "${effectiveCategory}", rất hợp để ${p.contextPhrase}.`
+      : effectiveCategory && effectiveCategory !== "Product"
+        ? `Món quà thuộc nhóm "${effectiveCategory}" nổi bật, rất hợp để ${p.contextPhrase}.`
+        : `Lựa chọn quà tặng ý nghĩa, phù hợp để ${p.contextPhrase}.`;
 
   return {
     suitable: true,
@@ -5804,6 +6000,7 @@ function evaluateProductPrepared(row, p) {
     reasonText,
     matchedExplicit,
     matchesSpecies: speciesEval.matched,
+    matchesInstrument: instrumentEval.matched,
   };
 }
 
@@ -6008,6 +6205,7 @@ async function queryFastDiverseProducts({
       subType: row._subType,
       titleSig: row._titleSig,
       matchesSpecies: Boolean(evalRes.matchesSpecies),
+      matchesInstrument: Boolean(evalRes.matchesInstrument),
     };
 
     if (excludeSet.size > 0 && excludeSet.has(row.id)) {
@@ -6070,6 +6268,26 @@ async function queryFastDiverseProducts({
         for (let i = 0; i < speciesPool.length; i++) {
           if (picked.length >= targetCount) break;
           const cand = speciesPool[i];
+          if (usedIds.has(cand.row.id) || (cand.titleSig && usedSigs.has(cand.titleSig))) continue;
+          if ((subCounts.get(cand.subType) || 0) >= maxSub) continue;
+          picked.push(materializeEntry(cand));
+          usedIds.add(cand.row.id);
+          if (cand.titleSig) usedSigs.add(cand.titleSig);
+          catCounts.set(cand.category, (catCounts.get(cand.category) || 0) + 1);
+          subCounts.set(cand.subType, (subCounts.get(cand.subType) || 0) + 1);
+        }
+      }
+      if (picked.length >= targetCount) return picked;
+    }
+
+    // Nếu người dùng nêu rõ sở thích chơi đàn / nhạc cụ -> Ưu tiên tuyệt đối nhạc cụ thật, đa dạng kiểu đàn (Guitar, Ukulele, Kalimba, Piano/Organ, Harmonica, Phụ kiện đàn...)
+    if (prepared.isInstrumentQuery) {
+      const instPool = poolList.filter((item) => item.matchesInstrument);
+      for (const maxSub of [1, 2, targetCount]) {
+        if (picked.length >= targetCount) break;
+        for (let i = 0; i < instPool.length; i++) {
+          if (picked.length >= targetCount) break;
+          const cand = instPool[i];
           if (usedIds.has(cand.row.id) || (cand.titleSig && usedSigs.has(cand.titleSig))) continue;
           if ((subCounts.get(cand.subType) || 0) >= maxSub) continue;
           picked.push(materializeEntry(cand));
