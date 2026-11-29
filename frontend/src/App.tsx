@@ -8,11 +8,6 @@ import {
   type KeyboardEvent,
 } from "react";
 import type { CardContext } from "./GreetingCardModal";
-import {
-  getDaysUntilAnnualEvent,
-  loadLocalReminders,
-  type GiftReminder,
-} from "./RemindersModal";
 import type { Product, User, SearchHistoryItem, FavoriteItem } from "./types";
 import { API_URL } from "./config";
 import "./App.css";
@@ -26,7 +21,6 @@ const AuthModal = lazy(() => import("./AuthModal"));
 const UserHistoryModal = lazy(() => import("./UserHistoryModal"));
 const UserFavoritesModal = lazy(() => import("./UserFavoritesModal"));
 const AdminDashboard = lazy(() => import("./AdminDashboard"));
-const RemindersModal = lazy(() => import("./RemindersModal"));
 
 interface RecommendResponse {
   success: boolean;
@@ -73,11 +67,13 @@ function App() {
   const [totalMatched, setTotalMatched] = useState(0);
   const [shuffling, setShuffling] = useState(false);
 
-  // Tinh chỉnh 1 chạm, sắp xếp, Sổ nhắc lịch
+  // Tinh chỉnh 1 chạm & sắp xếp
   const [refineMode, setRefineMode] = useState<"" | "cheaper" | "premium" | "practical" | "giftbox">("");
   const [sortBy, setSortBy] = useState<"relevance" | "price_asc" | "price_desc">("relevance");
-  const [remindersModalOpen, setRemindersModalOpen] = useState(false);
-  const [reminders, setReminders] = useState<GiftReminder[]>(() => loadLocalReminders());
+
+  // Thông báo phản hồi mới trên Hộp Quà Kỷ Niệm của tài khoản
+  const [totalBoxReactions, setTotalBoxReactions] = useState(0);
+  const [seenBoxReactions, setSeenBoxReactions] = useState(0);
 
   // State cho Greeting Card Modal
   const [cardModalOpen, setCardModalOpen] = useState(false);
@@ -156,27 +152,66 @@ function App() {
     fetch(`${API_URL}/api/health`).catch(() => {});
   }, []);
 
-  // Tải Sổ nhắc lịch sinh nhật/dịp đặc biệt
-  useEffect(() => {
-    if (!token) {
-      setReminders(loadLocalReminders());
+  // Đồng bộ số phản hồi người nhận gửi lại trên các Hộp Quà Kỷ Niệm của tài khoản
+  const fetchBoxReactionsSummary = useCallback(async () => {
+    if (!token || !user) {
+      setTotalBoxReactions(0);
+      setSeenBoxReactions(0);
       return;
     }
-    fetch(`${API_URL}/api/reminders`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.success && Array.isArray(data.reminders)) {
-          setReminders(data.reminders);
-        }
-      })
-      .catch(() => {});
-  }, [token]);
+    try {
+      const savedSeen = Number(
+        localStorage.getItem(`giftai_seen_box_reactions_${user.id}`) || "0"
+      );
+      setSeenBoxReactions(Number.isFinite(savedSeen) ? savedSeen : 0);
 
-  const upcomingRemindersCount = reminders.filter(
-    (r) => getDaysUntilAnnualEvent(r.event_date) <= 14
-  ).length;
+      const res = await fetch(`${API_URL}/api/memory-box/user/my-boxes`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (data.success) {
+        const total =
+          typeof data.totalReactions === "number"
+            ? data.totalReactions
+            : Array.isArray(data.boxes)
+              ? data.boxes.reduce(
+                  (acc: number, b: { reactions?: unknown[] }) =>
+                    acc + (Array.isArray(b.reactions) ? b.reactions.length : 0),
+                  0
+                )
+              : 0;
+        setTotalBoxReactions(total);
+      }
+    } catch {
+      // ignore network flicker
+    }
+  }, [token, user]);
+
+  useEffect(() => {
+    fetchBoxReactionsSummary();
+    if (!token || !user) return;
+    const onFocus = () => fetchBoxReactionsSummary();
+    window.addEventListener("focus", onFocus);
+    const timer = window.setInterval(fetchBoxReactionsSummary, 45000);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      window.clearInterval(timer);
+    };
+  }, [fetchBoxReactionsSummary, token, user]);
+
+  const unreadBoxReactions = Math.max(0, totalBoxReactions - seenBoxReactions);
+
+  const markBoxReactionsAsSeen = useCallback(
+    (countValue?: number) => {
+      const target = typeof countValue === "number" ? countValue : totalBoxReactions;
+      setTotalBoxReactions(target);
+      setSeenBoxReactions(target);
+      if (user) {
+        localStorage.setItem(`giftai_seen_box_reactions_${user.id}`, String(target));
+      }
+    },
+    [totalBoxReactions, user]
+  );
 
   const handleAuthSuccess = (newUser: User, newToken: string) => {
     setUser(newUser);
@@ -688,36 +723,6 @@ function App() {
     });
   };
 
-  // Tìm quà 1 chạm từ Sổ nhắc lịch
-  const handleFindGiftForReminder = (r: GiftReminder) => {
-    const queryDesc = [
-      `Quà ${r.occasion || "sinh nhật"} cho ${r.relationship || r.person_name}`,
-      r.age_range ? `(${r.age_range})` : "",
-      r.note ? `thích ${r.note}` : "",
-    ]
-      .filter(Boolean)
-      .join(" ");
-
-    setSearch(queryDesc);
-    setRelationship(r.relationship || "");
-    setGender(r.gender || "");
-    setAge(r.age_range || "");
-    setOccasion(r.occasion || "");
-    setBudget(r.budget || "");
-    setInterests(Array.isArray(r.interests) ? r.interests : []);
-
-    window.scrollTo({ top: 350, behavior: "smooth" });
-    recommendGifts(
-      queryDesc,
-      r.relationship || "",
-      r.gender || "",
-      r.age_range || "",
-      r.occasion || "",
-      r.budget || "",
-      Array.isArray(r.interests) ? r.interests : []
-    );
-  };
-
   // =====================================================
   // MAIN SEARCH
   // =====================================================
@@ -829,6 +834,7 @@ function App() {
           onClose={() => {
             setViewerShareCode(null);
             window.history.replaceState({}, "", window.location.pathname);
+            fetchBoxReactionsSummary();
           }}
           onCreateNew={() => {
             setViewerShareCode(null);
@@ -884,17 +890,6 @@ function App() {
 
           <div className="header-actions">
             <div className="header-feature-pills">
-              <button
-                className="create-card-header-btn"
-                onClick={() => setRemindersModalOpen(true)}
-                title="Lưu ngày sinh nhật, kỷ niệm của người thân và nhận gợi ý quà 1 chạm"
-              >
-                📅 Nhắc lịch{" "}
-                {upcomingRemindersCount > 0 ? (
-                  <span className="nav-badge-new">{upcomingRemindersCount}</span>
-                ) : null}
-              </button>
-
               <button
                 className="memory-box-header-btn"
                 onClick={() => handleOpenMemoryBoxModal()}
@@ -960,6 +955,14 @@ function App() {
                       {user.full_name ? user.full_name.charAt(0).toUpperCase() : "U"}
                     </div>
                     <span className="user-name-small">{user.full_name}</span>
+                    {unreadBoxReactions > 0 && (
+                      <span
+                        className="nav-badge-new"
+                        title={`Bạn có ${unreadBoxReactions} phản hồi mới từ Hộp Kỷ Niệm`}
+                      >
+                        💌 {unreadBoxReactions}
+                      </span>
+                    )}
                     <span style={{ fontSize: "10px", color: "#64748b" }}>▼</span>
                   </button>
 
@@ -987,10 +990,27 @@ function App() {
                         className="user-menu-item"
                         onClick={() => {
                           setUserDropdownOpen(false);
+                          markBoxReactionsAsSeen();
                           setMyMemoryBoxesOpen(true);
                         }}
                       >
-                        🎁 Hộp quà kỷ niệm của tôi
+                        <span>🎁 Hộp quà kỷ niệm của tôi</span>
+                        {unreadBoxReactions > 0 ? (
+                          <span className="nav-badge-new" style={{ marginLeft: "auto" }}>
+                            💌 {unreadBoxReactions} mới
+                          </span>
+                        ) : totalBoxReactions > 0 ? (
+                          <span
+                            style={{
+                              marginLeft: "auto",
+                              fontSize: "11px",
+                              fontWeight: 700,
+                              color: "#e11d48",
+                            }}
+                          >
+                            💌 {totalBoxReactions}
+                          </span>
+                        ) : null}
                       </button>
 
                       <button
@@ -2060,7 +2080,10 @@ function App() {
         {myMemoryBoxesOpen && (
           <MyMemoryBoxesModal
             isOpen={myMemoryBoxesOpen}
-            onClose={() => setMyMemoryBoxesOpen(false)}
+            onClose={() => {
+              setMyMemoryBoxesOpen(false);
+              fetchBoxReactionsSummary();
+            }}
             token={token}
             onOpenViewer={(code) => {
               setMyMemoryBoxesOpen(false);
@@ -2070,17 +2093,7 @@ function App() {
               setSelectedProductForBox(null);
               setMemoryBoxModalOpen(true);
             }}
-          />
-        )}
-
-        {remindersModalOpen && (
-          <RemindersModal
-            isOpen={remindersModalOpen}
-            onClose={() => setRemindersModalOpen(false)}
-            token={token}
-            reminders={reminders}
-            onRemindersChange={setReminders}
-            onFindGiftForReminder={handleFindGiftForReminder}
+            onReactionsSynced={(total) => markBoxReactionsAsSeen(total)}
           />
         )}
       </Suspense>

@@ -130,7 +130,7 @@ export function MemoryBoxViewer({
       if (data.success && data.reactions) {
         setReactions(data.reactions);
         setReactionText("");
-        showToast("💌 Đã gửi lời cảm ơn thành công!");
+        showToast(data.message || "💌 Đã gửi lời cảm ơn tới người gửi thành công!");
       }
     } catch {
       showToast("⚠️ Không thể gửi phản hồi lúc này.");

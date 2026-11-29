@@ -325,3 +325,232 @@
     transform: rotate(360deg);
   }
 }
+
+/* =====================================================
+   TABS & RECIPIENT REPLIES INBOX
+   ===================================================== */
+
+.my-boxes-tabs {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.75rem 1.75rem 0;
+  border-bottom: 1px solid #f1f5f9;
+  background: #fafafa;
+}
+
+.my-boxes-tab-btn {
+  background: transparent;
+  border: none;
+  border-bottom: 2.5px solid transparent;
+  padding: 0.65rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: #64748b;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  transition: all 0.2s;
+}
+
+.my-boxes-tab-btn:hover {
+  color: #0f172a;
+}
+
+.my-boxes-tab-btn.active {
+  color: #e11d48;
+  border-bottom-color: #e11d48;
+}
+
+.tab-count-badge {
+  background: #e11d48;
+  color: #ffffff;
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+}
+
+.my-boxes-bar-btns {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.refresh-boxes-btn {
+  background: #ffffff;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 0.48rem 0.85rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.refresh-boxes-btn:hover {
+  background: #f1f5f9;
+}
+
+.spin-icon {
+  animation: spinAnim 0.8s linear infinite;
+}
+
+@keyframes spinAnim {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.box-item-stats {
+  flex-wrap: wrap;
+}
+
+.stat-pill.replies-pill.has-replies {
+  background: #fff1f2;
+  border-color: #fecdd3;
+  color: #be123c;
+}
+
+.box-inline-replies {
+  background: #fff1f2;
+  border: 1px solid #fecdd3;
+  border-radius: 12px;
+  padding: 0.7rem 0.85rem;
+  margin-bottom: 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.box-inline-replies-title {
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #be123c;
+}
+
+.box-inline-reply-row {
+  background: #ffffff;
+  border-radius: 8px;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid #ffe4e6;
+}
+
+.box-inline-reply-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.75rem;
+  color: #0f172a;
+  margin-bottom: 0.2rem;
+}
+
+.box-inline-reply-head span {
+  font-size: 0.68rem;
+  color: #94a3b8;
+}
+
+.box-inline-reply-text {
+  margin: 0;
+  font-size: 0.82rem;
+  color: #334155;
+  line-height: 1.45;
+  font-style: italic;
+}
+
+.toggle-replies-btn {
+  background: transparent;
+  border: none;
+  color: #e11d48;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0.15rem 0;
+  text-align: left;
+}
+
+.replies-inbox-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.reply-inbox-card {
+  background: linear-gradient(135deg, #fff1f2 0%, #ffffff 100%);
+  border: 1px solid #fecdd3;
+  border-radius: 16px;
+  padding: 1rem 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.reply-inbox-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.reply-sender-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: #be123c;
+  font-size: 0.9rem;
+}
+
+.reply-time {
+  font-size: 0.75rem;
+  color: #94a3b8;
+}
+
+.reply-message-text {
+  margin: 0;
+  font-size: 0.95rem;
+  color: #0f172a;
+  line-height: 1.55;
+  font-style: italic;
+  background: #ffffff;
+  border-radius: 10px;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid #ffe4e6;
+}
+
+.reply-inbox-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.reply-box-ref {
+  font-size: 0.78rem;
+  color: #64748b;
+}
+
+.reply-open-box-btn {
+  background: #0f172a;
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  padding: 0.35rem 0.75rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  cursor: pointer;
+}
+
+.reply-open-box-btn:hover {
+  background: #1e293b;
+}

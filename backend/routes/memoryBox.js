@@ -18,7 +18,7 @@ function generateShareCode() {
 // =====================================================
 // 1. TẠO HỘP QUÀ KỶ NIỆM MỚI
 // =====================================================
-router.post("/create", async (req, res) => {
+router.post("/create", authenticateUser, async (req, res) => {
   try {
     const {
       title,
@@ -225,7 +225,7 @@ router.post("/:shareCode/reaction", async (req, res) => {
     }
 
     const [rows] = await pool.query(
-      "SELECT reactions FROM memory_boxes WHERE share_code = ?",
+      "SELECT sender_name, reactions FROM memory_boxes WHERE share_code = ?",
       [shareCode]
     );
 
@@ -257,10 +257,11 @@ router.post("/:shareCode/reaction", async (req, res) => {
       [JSON.stringify(reactions), shareCode]
     );
 
+    const senderLabel = rows[0].sender_name || "người gửi";
     return res.json({
       success: true,
       reactions,
-      message: "Đã gửi lời nhắn cảm ơn thành công! ❤️",
+      message: `Đã gửi lời nhắn cảm ơn tới ${senderLabel}! ❤️`,
     });
   } catch (error) {
     console.error("Add reaction error:", error);
@@ -356,24 +357,46 @@ Yêu cầu:
 });
 
 // =====================================================
-// 7. LẤY DANH SÁCH HỘP QUÀ CỦA TÔI (CHO NGƯỜI DÙNG ĐĂNG NHẬP)
+// 7. LẤY DANH SÁCH HỘP QUÀ CỦA TÔI KÈM PHẢN HỒI NGƯỜI NHẬN (CHO NGƯỜI DÙNG ĐĂNG NHẬP)
 // =====================================================
 router.get("/user/my-boxes", authenticateUser, requireAuth, async (req, res) => {
   try {
     const userId = req.user.id;
     const [rows] = await pool.query(
       `SELECT id, share_code, title, occasion, sender_name, recipient_name,
-              milestone_type, milestone_date, theme, product_name, product_price,
-              product_image, unboxed_count, hearts_count, created_at
+              milestone_type, milestone_date, letter_content, theme,
+              product_name, product_price, product_image, product_url,
+              unboxed_count, hearts_count, reactions, created_at
        FROM memory_boxes
        WHERE user_id = ?
        ORDER BY created_at DESC`,
       [userId]
     );
 
+    let totalReactions = 0;
+    const parsedBoxes = rows.map((row) => {
+      let reactions = [];
+      try {
+        reactions =
+          typeof row.reactions === "string"
+            ? JSON.parse(row.reactions || "[]")
+            : Array.isArray(row.reactions)
+              ? row.reactions
+              : [];
+      } catch {
+        reactions = [];
+      }
+      totalReactions += reactions.length;
+      return {
+        ...row,
+        reactions,
+      };
+    });
+
     return res.json({
       success: true,
-      boxes: rows,
+      totalReactions,
+      boxes: parsedBoxes,
     });
   } catch (error) {
     console.error("Get user memory boxes error:", error);
