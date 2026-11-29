@@ -853,8 +853,14 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
   // 3.10. Nhóm Câu Cá & Ngoài Trời
   if (
     n.includes("cần câu") ||
+    n.includes("máy câu") ||
     n.includes("mồi câu") ||
     n.includes("câu cá") ||
+    n.includes("ghế câu") ||
+    n.includes("thùng câu") ||
+    n.includes("túi đựng cần") ||
+    n.includes("phao câu") ||
+    n.includes("vợt cá") ||
     n.includes("mũ rộng vành") ||
     existingCategory === "Câu Cá & Ngoài Trời"
   ) {
@@ -1553,12 +1559,16 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
   if (
     n.includes("đồng hồ thông minh") ||
     n.includes("smartwatch") ||
-    n.includes("vòng đeo tay thông minh")
+    n.includes("smart watch") ||
+    n.includes("vòng đeo tay thông minh") ||
+    n.includes("smartband") ||
+    n.includes("smart band") ||
+    n.includes("mi band")
   ) {
     return {
       valid: true,
       category: "Công Nghệ & Thể Thao",
-      tags: "đồng hồ thông minh smartwatch công nghệ thể thao bạn trai bạn gái sinh nhật",
+      tags: "đồng hồ thông minh smartwatch vòng đeo tay thông minh công nghệ thể thao bạn trai bạn gái sinh nhật",
     };
   }
 
@@ -1567,6 +1577,8 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
     n.includes("loa bluetooth") ||
     n.includes("loa không dây") ||
     n.includes("loa mini") ||
+    n.includes("loa karaoke") ||
+    n.includes("mic karaoke") ||
     n.includes("máy nghe nhạc") ||
     n.includes("mp3") ||
     n.includes("hi-res")
@@ -1574,15 +1586,21 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
     return {
       valid: true,
       category: "Công Nghệ & Âm Thanh",
-      tags: "tai nghe bluetooth loa bluetooth máy nghe nhạc âm nhạc công nghệ bạn trai bạn gái sinh nhật",
+      tags: "tai nghe bluetooth loa bluetooth micro karaoke máy nghe nhạc âm nhạc công nghệ bạn trai bạn gái sinh nhật",
     };
   }
 
-  if (n.includes("sạc dự phòng") || n.includes("pin dự phòng") || n.includes("chuột không dây")) {
+  if (
+    n.includes("sạc dự phòng") ||
+    n.includes("pin dự phòng") ||
+    n.includes("chuột không dây") ||
+    n.includes("giá đỡ laptop") ||
+    n.includes("túi chống sốc")
+  ) {
     return {
       valid: true,
       category: "Công Nghệ & Phụ Kiện",
-      tags: "sạc dự phòng chuột không dây công nghệ thiết thực bạn trai bạn bè đồng nghiệp",
+      tags: "sạc dự phòng chuột không dây giá đỡ laptop túi chống sốc công nghệ thiết thực bạn trai bạn bè đồng nghiệp",
     };
   }
 
@@ -1591,12 +1609,15 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
     n.includes("máy chụp ảnh") ||
     n.includes("máy chụp hình") ||
     n.includes("camera") ||
-    n.includes("instax")
+    n.includes("instax") ||
+    n.includes("tripod") ||
+    n.includes("chân máy ảnh") ||
+    n.includes("gậy chụp ảnh")
   ) {
     return {
       valid: true,
       category: "Công Nghệ & Nhiếp Ảnh",
-      tags: "máy ảnh chụp lấy liền kỷ niệm du lịch em gái bạn gái bạn trai sinh nhật",
+      tags: "máy ảnh chụp lấy liền instax tripod gậy chụp ảnh kỷ niệm du lịch em gái bạn gái bạn trai sinh nhật",
     };
   }
 
@@ -1646,7 +1667,14 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
   }
 
   // 24. Trà đạo & Tân gia & Gia dụng
-  if (n.includes("ấm chén") || n.includes("bộ trà") || n.includes("ấm pha trà")) {
+  if (
+    n.includes("ấm chén") ||
+    n.includes("bộ trà") ||
+    n.includes("ấm pha trà") ||
+    n.includes("ấm tử sa") ||
+    n.includes("ấm trà") ||
+    n.includes("khay trà")
+  ) {
     return {
       valid: true,
       category: "Gia Dụng & Trà Đạo",
@@ -2763,14 +2791,17 @@ const INTEREST_PROFILES = {
       "sách hay",
       "tri thức",
       "tiểu thuyết",
+      "đọc truyện",
+      "thích truyện",
       "truyện tranh",
+      "truyện cổ tích",
       "book",
     ],
-    wordTriggers: ["sách"],
+    wordTriggers: ["sách", "truyện"],
     categories: ["Sách & Tri Thức", "Sách & Truyện Thiếu Nhi"],
     items: ["sách hay", "sách dưỡng sinh sức khỏe", "truyện tranh", "đèn đọc sách"],
     unblockWords: ["sách", "truyện"],
-    label: "Đọc sách",
+    label: "Đọc sách & Truyện",
   },
   art_diy: {
     triggers: [
@@ -5154,7 +5185,7 @@ const MALE_BLOCKED_WORDS = [
   "20/10", "8/3", "son môi", "son kem", "son dưỡng", "son lì",
   "phấn mắt", "trang điểm", "dây chuyền nữ", "lắc tay", "bông tai",
   "hoa tai", "khuyên tai", "kẹp tóc", "cài tóc", "bờm tóc", "cài áo",
-  "khăn lụa", "túi xách nữ", "ví nữ", "nước hoa nữ", "váy", "đầm",
+  "khăn lụa", "túi xách nữ", "túi tote nữ", "ví nữ", "nước hoa nữ", "váy", "đầm",
   "gấu bông", "hoa sáp", "chườm bụng", "bé gái", "mỹ phẩm",
   "cho bé", "trẻ em", "mầm non",
   "vườn hoa", "hoa hồng", "hoa tulip", "hoa lily", "lối hoa", "biển hoa",
@@ -5182,7 +5213,8 @@ const FATHER_BLOCKED_CATS = new Set([
 ]);
 
 const FATHER_BLOCKED_WORDS = [
-  "bạn gái", "son môi", "túi xách nữ", "kẹp tóc", "cho bé", "trẻ em", "búp bê",
+  "bạn gái", "cho nữ", "phụ nữ", "son môi", "túi xách nữ", "túi tote nữ", "ví nữ",
+  "kẹp tóc", "cho bé", "trẻ em", "búp bê",
 ];
 
 const FORMAL_BLOCKED_CATS = new Set([

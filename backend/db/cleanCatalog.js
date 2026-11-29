@@ -59,6 +59,17 @@ const SPECIALTY_PLATFORMS = new Set([
   "chipchipshop",
   "hamsterkingdom",
   "aralepet",
+  "henygarden",
+  "himalayavn",
+  "firstsight",
+  "vuadocau",
+  "leonardo",
+  "gubag",
+  "goodfit",
+  "helios",
+  "nhanam",
+  "alphabooks",
+  "nxbkimdong",
 ]);
 
 async function cleanCatalog() {
