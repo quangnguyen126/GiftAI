@@ -537,6 +537,32 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
     "sologan",
     "bàn thờ",
     "thờ cúng",
+    "phụ kiện - lưỡi dao",
+    "lưỡi dao cạo râu",
+    "phím đàn kalimba thay thế",
+    "que mây khuếch tán",
+    "que khuếch tán",
+    "vỏ chai",
+    "nước hoa quần áo",
+    "bơ lạt",
+    "nhân trung thu",
+    "hộp đựng bánh",
+    "dây móc treo phụ kiện",
+    "set 100c",
+    "set 50c",
+    "set 50-100",
+    "- miếng lót chuột",
+    "ốp điện thoại",
+    "bột mì",
+    "bột nở",
+    "đường bột",
+    "màu thực phẩm",
+    "hương liệu làm bánh",
+    "túi bắt kem",
+    "đui bắt kem",
+    "vệ sinh giày",
+    "lót giày",
+    "dây giày",
   ];
 
   for (const pat of JUNK_OR_NONGIFT_PATTERNS) {
@@ -1323,6 +1349,7 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
     n.includes("ferrero") ||
     n.includes("nhẫn đôi") ||
     n.includes("vòng tay đôi") ||
+    n.includes("đồng hồ đôi") ||
     n.includes("cốc đôi") ||
     n.includes("ly đôi") ||
     n.includes("macaron")
@@ -1368,14 +1395,20 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
 
   // 16. Nước hoa (Nam vs Nữ)
   if (n.includes("nước hoa")) {
+    const isExplicitFemale =
+      n.includes("women") || n.includes("for her") || n.includes("nữ") || n.includes("bạn gái");
     if (
-      n.includes("nam") ||
-      n.includes("men") ||
-      n.includes("bạn trai") ||
-      n.includes("phái mạnh") ||
-      n.includes("sauvage") ||
-      n.includes("bleu") ||
-      n.includes("gentleman")
+      !isExplicitFemale &&
+      (hasWholeWord(n, "nam") ||
+        hasWholeWord(n, "men") ||
+        n.includes("for him") ||
+        n.includes("pour homme") ||
+        hasWholeWord(n, "homme") ||
+        n.includes("bạn trai") ||
+        n.includes("phái mạnh") ||
+        n.includes("sauvage") ||
+        n.includes("bleu") ||
+        n.includes("gentleman"))
     ) {
       return {
         valid: true,
@@ -1403,6 +1436,11 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
     n.includes("set son") ||
     n.includes("lipstick") ||
     n.includes("phấn mắt") ||
+    n.includes("má hồng") ||
+    n.includes("blush") ||
+    n.includes("phấn phủ") ||
+    n.includes("kem nền") ||
+    n.includes("mascara") ||
     n.includes("phấn nước") ||
     n.includes("cushion") ||
     n.includes("trang điểm") ||
@@ -1484,9 +1522,11 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
       n.includes("túi đeo chéo") ||
       n.includes("túi tote") ||
       n.includes("ví nữ") ||
+      n.includes("ví da nữ") ||
       n.includes("ví cầm tay nữ") ||
-      n.includes("ví dài cầm tay nữ")) &&
-    !n.includes("nam")
+      n.includes("ví dài cầm tay nữ") ||
+      (n.includes("ví ") && n.includes("nữ"))) &&
+    !hasWholeWord(n, "nam")
   ) {
     return {
       valid: true,

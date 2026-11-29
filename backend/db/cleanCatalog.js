@@ -70,7 +70,26 @@ const SPECIALTY_PLATFORMS = new Set([
   "nhanam",
   "alphabooks",
   "nxbkimdong",
+  "ofelia",
+  "elly",
+  "watchstore",
+  "elmich",
+  "legendary",
+  "gauteddy",
+  "bitis",
 ]);
+
+function decodeHtmlEntities(str) {
+  return String(str || "")
+    .replace(/&#8211;/g, "-")
+    .replace(/&#8212;/g, "-")
+    .replace(/&#8220;|&#8221;|&quot;/g, '"')
+    .replace(/&#8216;|&#8217;|&#039;/g, "'")
+    .replace(/&#038;|&amp;/g, "&")
+    .replace(/&nbsp;/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
 
 async function cleanCatalog() {
   const conn = await pool.getConnection();
@@ -82,13 +101,15 @@ async function cleanCatalog() {
 
     const idsToDelete = [];
     const updates = []; // { id, category }
+    const nameFixes = []; // { id, name }
     const seenNameNorm = new Set();
     let junkCount = 0;
     let dupCount = 0;
     let recatCount = 0;
 
     for (const row of rows) {
-      const nameNorm = normalizeKeyword(row.name);
+      const cleanedName = decodeHtmlEntities(row.name);
+      const nameNorm = normalizeKeyword(cleanedName);
       const priceNum = Number(row.price);
 
       // 1. Xóa thiếu ảnh, giá lỗi, hoặc tên quá ngắn
@@ -117,7 +138,7 @@ async function cleanCatalog() {
       const isSpecialty = SPECIALTY_PLATFORMS.has(normalizeKeyword(row.platform));
       const hintCat =
         isSpecialty || isTrulyThematicCategory(nameNorm, row.category) ? row.category : "";
-      const classified = classifyGiftProductByTitle(row.name, priceNum, hintCat);
+      const classified = classifyGiftProductByTitle(cleanedName, priceNum, hintCat);
 
       if (!classified.valid) {
         // Xóa hàng junk/giá thấp, VÀ xóa các sản phẩm không khớp tên từ sàn tổng hợp (Tiki/Lazada) để chặn tuyệt đối hàng lạc đề (lọc nước, xe lăn, bi cầu...)
@@ -132,10 +153,23 @@ async function cleanCatalog() {
         continue;
       }
 
-      if (!isSpecialty && classified.category && classified.category !== row.category) {
+      if (cleanedName !== row.name) {
+        nameFixes.push({ id: row.id, name: cleanedName });
+      }
+
+      if (
+        classified.category &&
+        classified.category !== row.category &&
+        (!isSpecialty || nameNorm.includes("nước hoa") || nameNorm.includes("ví da nữ") || nameNorm.includes("ví nữ"))
+      ) {
         updates.push({ id: row.id, category: classified.category });
         recatCount++;
       }
+    }
+
+    // Sửa tên bị dính HTML entities (&#8216;, &#038;, &#8211;...)
+    for (const nf of nameFixes) {
+      await conn.query("UPDATE scraped_products SET name = ? WHERE id = ?", [nf.name, nf.id]);
     }
 
     // Thực thi xóa theo batch 200
