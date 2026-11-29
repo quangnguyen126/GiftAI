@@ -49,7 +49,6 @@ function requireAuth(req, res, next) {
       message: "Vui lòng đăng nhập để tiếp tục.",
     });
   }
-  next;
   next();
 }
 
@@ -73,7 +72,7 @@ function requireAdmin(req, res, next) {
 }
 
 function generateToken(userId) {
-  return jwt.sign({ userId }, JWT_SECRET, { expiresIn: "7d" });
+  return jwt.sign({ userId }, JWT_SECRET, { expiresIn: "180d" });
 }
 
 module.exports = {

@@ -10,7 +10,7 @@ import {
   Check,
   MessageCircleHeart,
   RefreshCw,
-  Link2,
+  LogIn,
 } from "lucide-react";
 import type { MemoryBox, MemoryBoxReaction } from "./types";
 import { API_URL } from "./config";
@@ -22,6 +22,7 @@ interface MyMemoryBoxesModalProps {
   token: string | null;
   onOpenViewer: (shareCode: string) => void;
   onCreateNew: () => void;
+  onRequestLogin?: () => void;
   onReactionsSynced?: (totalActivity: number) => void;
 }
 
@@ -47,6 +48,16 @@ function getRememberedBoxCodes(): string[] {
   }
 }
 
+function removeRememberedBoxCode(shareCode: string) {
+  try {
+    const prev = getRememberedBoxCodes();
+    const next = prev.filter((c) => c !== shareCode);
+    localStorage.setItem(CREATED_BOX_CODES_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage errors
+  }
+}
+
 function formatReactionTime(isoStr: string) {
   try {
     const d = new Date(isoStr);
@@ -62,26 +73,48 @@ function formatReactionTime(isoStr: string) {
   }
 }
 
+function normalizeBoxes(list: MemoryBox[]): MemoryBox[] {
+  return list.map((b) => ({
+    ...b,
+    unboxed_count: Number(b.unboxed_count || 0),
+    hearts_count: Number(b.hearts_count || 0),
+    reactions: Array.isArray(b.reactions) ? b.reactions : [],
+  }));
+}
+
+function mergeUniqueBoxes(primary: MemoryBox[], secondary: MemoryBox[]): MemoryBox[] {
+  const byCode = new Map<string, MemoryBox>();
+  for (const b of primary) {
+    byCode.set(b.share_code, b);
+  }
+  for (const b of secondary) {
+    if (!byCode.has(b.share_code)) {
+      byCode.set(b.share_code, b);
+    }
+  }
+  return Array.from(byCode.values()).sort(
+    (a, b) =>
+      new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
+  );
+}
+
 export function MyMemoryBoxesModal({
   isOpen,
   onClose,
   token,
   onOpenViewer,
   onCreateNew,
+  onRequestLogin,
   onReactionsSynced,
 }: MyMemoryBoxesModalProps) {
   const [boxes, setBoxes] = useState<MemoryBox[]>([]);
   const [loading, setLoading] = useState(false);
+  const [authBanner, setAuthBanner] = useState<"" | "expired" | "guest">("");
   const [errorMsg, setErrorMsg] = useState("");
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState("");
   const [activeTab, setActiveTab] = useState<"boxes" | "replies">("boxes");
   const [expandedBoxIds, setExpandedBoxIds] = useState<Set<number>>(new Set());
-
-  // Claim previously created box by share code or URL
-  const [showClaimBar, setShowClaimBar] = useState(false);
-  const [claimInput, setClaimInput] = useState("");
-  const [claiming, setClaiming] = useState(false);
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -98,54 +131,80 @@ export function MyMemoryBoxesModal({
     );
 
   const fetchBoxes = async () => {
-    if (!token) {
-      setErrorMsg("Vui lòng đăng nhập tài khoản để xem hộp quà kỷ niệm và phản hồi.");
-      return;
-    }
     setLoading(true);
     setErrorMsg("");
+    setAuthBanner("");
+
+    const localCodes = getRememberedBoxCodes();
+    let cloudBoxes: MemoryBox[] = [];
+    let deviceBoxes: MemoryBox[] = [];
+    let hasValidCloudSession = false;
+
     try {
-      // 1) Tự động đồng bộ các hộp quà vừa tạo trên trình duyệt này vào tài khoản (nếu chưa có user_id)
-      const localCodes = getRememberedBoxCodes();
-      if (localCodes.length > 0) {
+      // 1) Nếu đang có token: tự động gắn hộp quà trên thiết bị vào tài khoản và tải từ cloud
+      if (token) {
+        if (localCodes.length > 0) {
+          try {
+            await fetch(`${API_URL}/api/memory-box/user/claim`, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`,
+              },
+              body: JSON.stringify({ shareCodes: localCodes }),
+            });
+          } catch {
+            // ignore background auto-claim flicker
+          }
+        }
+
+        const res = await fetch(`${API_URL}/api/memory-box/user/my-boxes`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+
+        if (res.status === 401) {
+          setAuthBanner("expired");
+        } else {
+          const data = await res.json();
+          if (data.success && Array.isArray(data.boxes)) {
+            cloudBoxes = normalizeBoxes(data.boxes);
+            hasValidCloudSession = true;
+          }
+        }
+      } else {
+        setAuthBanner("guest");
+      }
+
+      // 2) Luôn đồng bộ thêm các hộp quà vừa tạo trên trình duyệt/thiết bị này (không cần nhập mã thủ công)
+      const missingLocalCodes = localCodes.filter(
+        (code) => !cloudBoxes.some((b) => b.share_code === code)
+      );
+
+      if (missingLocalCodes.length > 0) {
         try {
-          await fetch(`${API_URL}/api/memory-box/user/claim`, {
+          const batchRes = await fetch(`${API_URL}/api/memory-box/lookup-batch`, {
             method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${token}`,
-            },
-            body: JSON.stringify({ shareCodes: localCodes }),
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ shareCodes: missingLocalCodes }),
           });
+          const batchData = await batchRes.json();
+          if (batchData.success && Array.isArray(batchData.boxes)) {
+            deviceBoxes = normalizeBoxes(batchData.boxes);
+          }
         } catch {
-          // ignore auto-claim network errors
+          // ignore fallback error
         }
       }
 
-      // 2) Tải toàn bộ danh sách hộp quà + lượt mở + tim + phản hồi của tài khoản
-      const res = await fetch(`${API_URL}/api/memory-box/user/my-boxes`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const merged = mergeUniqueBoxes(cloudBoxes, deviceBoxes);
+      setBoxes(merged);
 
-      if (res.status === 401) {
-        setErrorMsg("Phiên đăng nhập đã hết hạn. Vui lòng đăng xuất và đăng nhập lại để xem hộp quà của bạn.");
-        setBoxes([]);
-        return;
+      if (onReactionsSynced) {
+        onReactionsSynced(computeTotalActivity(merged));
       }
 
-      const data = await res.json();
-      if (data.success && Array.isArray(data.boxes)) {
-        const normalized: MemoryBox[] = data.boxes.map((b: MemoryBox) => ({
-          ...b,
-          unboxed_count: Number(b.unboxed_count || 0),
-          hearts_count: Number(b.hearts_count || 0),
-          reactions: Array.isArray(b.reactions) ? b.reactions : [],
-        }));
-        setBoxes(normalized);
-        const totalActivity = computeTotalActivity(normalized);
-        if (onReactionsSynced) onReactionsSynced(totalActivity);
-      } else {
-        setErrorMsg(data.message || "Không thể tải danh sách hộp quà kỷ niệm lúc này.");
+      if (!hasValidCloudSession && merged.length === 0 && !token) {
+        setAuthBanner("guest");
       }
     } catch (err) {
       console.error(err);
@@ -160,55 +219,6 @@ export function MyMemoryBoxesModal({
       fetchBoxes();
     }
   }, [isOpen, token]);
-
-  const handleClaimBox = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!token) {
-      showToast("⚠️ Vui lòng đăng nhập trước.");
-      return;
-    }
-    const raw = claimInput.trim();
-    if (!raw) {
-      showToast("⚠️ Vui lòng dán mã (VD: MEM-ABC123) hoặc đường link hộp quà.");
-      return;
-    }
-
-    setClaiming(true);
-    try {
-      const res = await fetch(`${API_URL}/api/memory-box/user/claim`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ shareCode: raw }),
-      });
-      const data = await res.json();
-      if (!data.success) {
-        showToast(`⚠️ ${data.message || "Mã hộp quà không hợp lệ."}`);
-        return;
-      }
-
-      if (data.claimedCount > 0) {
-        showToast(`🎉 Đã gắn hộp quà ${data.claimedCodes.join(", ")} vào tài khoản của bạn!`);
-        setClaimInput("");
-        setShowClaimBar(false);
-        await fetchBoxes();
-      } else if (Array.isArray(data.alreadyOwnedCodes) && data.alreadyOwnedCodes.length > 0) {
-        showToast(`ℹ️ Hộp quà ${data.alreadyOwnedCodes.join(", ")} đã nằm trong tài khoản của bạn rồi!`);
-        setClaimInput("");
-        await fetchBoxes();
-      } else if (Array.isArray(data.ownedByOtherCodes) && data.ownedByOtherCodes.length > 0) {
-        showToast("⚠️ Hộp quà này đang thuộc về một tài khoản khác.");
-      } else {
-        showToast("⚠️ Không tìm thấy hộp quà với mã vừa nhập.");
-      }
-    } catch {
-      showToast("⚠️ Lỗi kết nối máy chủ khi gắn hộp quà.");
-    } finally {
-      setClaiming(false);
-    }
-  };
 
   const allReplies = useMemo<InboxReactionItem[]>(() => {
     const items: InboxReactionItem[] = [];
@@ -269,22 +279,30 @@ export function MyMemoryBoxesModal({
     setTimeout(() => setCopiedCode(null), 2500);
   };
 
-  const handleDeleteBox = async (id: number) => {
+  const handleDeleteBox = async (box: MemoryBox) => {
     if (!confirm("Bạn có chắc chắn muốn xóa hộp quà kỷ niệm này không?")) return;
     try {
-      const res = await fetch(`${API_URL}/api/memory-box/user/my-boxes/${id}`, {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const data = await res.json();
-      if (data.success) {
-        setBoxes((prev) => {
-          const next = prev.filter((b) => b.id !== id);
-          if (onReactionsSynced) onReactionsSynced(computeTotalActivity(next));
-          return next;
+      let deletedOnServer = false;
+      if (token && authBanner !== "expired") {
+        const res = await fetch(`${API_URL}/api/memory-box/user/my-boxes/${box.id}`, {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${token}` },
         });
-        showToast("🗑️ Đã xóa hộp quà kỷ niệm.");
+        const data = await res.json();
+        deletedOnServer = Boolean(data.success);
       }
+
+      removeRememberedBoxCode(box.share_code);
+      setBoxes((prev) => {
+        const next = prev.filter((b) => b.id !== box.id);
+        if (onReactionsSynced) onReactionsSynced(computeTotalActivity(next));
+        return next;
+      });
+      showToast(
+        deletedOnServer
+          ? "🗑️ Đã xóa hộp quà kỷ niệm."
+          : "🗑️ Đã gỡ hộp quà khỏi danh sách trên thiết bị này."
+      );
     } catch {
       showToast("⚠️ Không thể xóa lúc này.");
     }
@@ -303,7 +321,7 @@ export function MyMemoryBoxesModal({
             <div>
               <h2 className="my-boxes-title">Hộp Quà Kỷ Niệm Của Tôi</h2>
               <p className="my-boxes-subtitle">
-                Quản lý hộp quà đã gửi, theo dõi lượt mở, lượt thả tim và đọc phản hồi từ người nhận
+                Tự động đồng bộ hộp quà đã gửi, theo dõi lượt mở, lượt thả tim và phản hồi từ người nhận
               </p>
             </div>
           </div>
@@ -351,13 +369,6 @@ export function MyMemoryBoxesModal({
             <div className="my-boxes-bar-btns">
               <button
                 className="refresh-boxes-btn"
-                onClick={() => setShowClaimBar((v) => !v)}
-                title="Gắn hộp quà đã tạo trước đó bằng mã MEM-XXXXXX hoặc đường link"
-              >
-                <Link2 size={14} /> Gắn hộp quà cũ
-              </button>
-              <button
-                className="refresh-boxes-btn"
                 onClick={fetchBoxes}
                 disabled={loading}
                 title="Kiểm tra hoạt động & phản hồi mới"
@@ -376,32 +387,30 @@ export function MyMemoryBoxesModal({
             </div>
           </div>
 
-          {/* FORM GẮN HỘP QUÀ CŨ BẰNG MÃ HOẶC LINK */}
-          {(showClaimBar || (!loading && boxes.length === 0)) && (
-            <form className="claim-box-bar" onSubmit={handleClaimBox}>
-              <div className="claim-box-label">
-                <Link2 size={15} />
-                <span>
-                  Đã tạo hộp quà trước đó nhưng chưa thấy hiện ở đây? Dán link hoặc mã hộp quà (VD: <code>MEM-ABC123</code>) để đồng bộ ngay:
-                </span>
+          {/* THANH ĐĂNG NHẬP LẠI 1 CHẠM NẾU PHIÊN HẾT HẠN HOẶC CHƯA ĐĂNG NHẬP */}
+          {authBanner && (
+            <div className="my-boxes-auth-banner">
+              <div className="my-boxes-auth-text">
+                {authBanner === "expired" ? (
+                  <>
+                    <strong>Phiên đăng nhập cũ đã hết hạn.</strong> Đăng nhập lại 1 chạm để tự động đồng bộ toàn bộ hộp quà trên tài khoản (từ nay duy trì đăng nhập suốt 180 ngày).
+                  </>
+                ) : (
+                  <>
+                    <strong>Đang xem hộp quà trên thiết bị này.</strong> Đăng nhập tài khoản để tự động lưu trữ đám mây và đồng bộ trên mọi thiết bị.
+                  </>
+                )}
               </div>
-              <div className="claim-box-row">
-                <input
-                  type="text"
-                  className="claim-box-input"
-                  placeholder="Dán link https://.../?box=MEM-XXXXXX hoặc mã MEM-XXXXXX"
-                  value={claimInput}
-                  onChange={(e) => setClaimInput(e.target.value)}
-                />
+              {onRequestLogin && (
                 <button
-                  type="submit"
-                  className="claim-box-submit-btn"
-                  disabled={claiming}
+                  type="button"
+                  className="relogin-action-btn"
+                  onClick={onRequestLogin}
                 >
-                  {claiming ? "Đang gắn..." : "Gắn vào tài khoản"}
+                  <LogIn size={15} /> {authBanner === "expired" ? "Đăng nhập lại ngay" : "Đăng nhập ngay"}
                 </button>
-              </div>
-            </form>
+              )}
+            </div>
           )}
 
           {errorMsg && (
@@ -413,7 +422,7 @@ export function MyMemoryBoxesModal({
           {loading ? (
             <div className="my-boxes-loading">
               <div className="loading-spinner" />
-              <p>Đang tải danh sách hộp quà & hoạt động phản hồi...</p>
+              <p>Đang tự động đồng bộ hộp quà & phản hồi...</p>
             </div>
           ) : activeTab === "replies" ? (
             allReplies.length === 0 && activityBoxes.length === 0 ? (
@@ -421,7 +430,7 @@ export function MyMemoryBoxesModal({
                 <div className="empty-box-icon">💌</div>
                 <h3>Chưa có hoạt động hay phản hồi nào từ người nhận</h3>
                 <p>
-                  Khi người nhận mở liên kết hộp quà kỷ niệm, bấm thả tim hoặc viết lời cảm ơn gửi lại, toàn bộ hoạt động sẽ hiển thị ngay tại đây!
+                  Khi người nhận mở liên kết hộp quà kỷ niệm, bấm thả tim hoặc viết lời cảm ơn gửi lại, toàn bộ hoạt động sẽ tự động hiển thị ngay tại đây!
                 </p>
               </div>
             ) : (
@@ -512,7 +521,7 @@ export function MyMemoryBoxesModal({
               <div className="empty-box-icon">🎁</div>
               <h3>Chưa có hộp quà kỷ niệm nào</h3>
               <p>
-                Hãy tạo ngay một chiếc hộp quà 3D bất ngờ kèm bức tâm thư yêu thương để chia sẻ tới người thân!
+                Tạo ngay một chiếc hộp quà 3D bất ngờ kèm bức tâm thư yêu thương — mọi lượt mở, thả tim và lời nhắn của người nhận sẽ tự động đồng bộ về đây!
               </p>
               <button
                 className="create-first-box-btn"
@@ -540,7 +549,7 @@ export function MyMemoryBoxesModal({
                     <div className="box-item-header">
                       <span className="box-item-occasion">{b.occasion}</span>
                       <span className="box-item-date">
-                        {b.share_code} • {new Date(b.created_at).toLocaleDateString("vi-VN")}
+                        {new Date(b.created_at).toLocaleDateString("vi-VN")}
                       </span>
                     </div>
 
@@ -618,7 +627,7 @@ export function MyMemoryBoxesModal({
                       </button>
                       <button
                         className="box-action-btn delete-btn"
-                        onClick={() => handleDeleteBox(b.id)}
+                        onClick={() => handleDeleteBox(b)}
                         title="Xóa hộp quà"
                       >
                         <Trash2 size={15} />

@@ -222,6 +222,70 @@ Yêu cầu:
 });
 
 // =====================================================
+// 2B. TRA CỨU NHIỀU HỘP QUÀ THEO DANH SÁCH MÃ ĐÃ TẠO TRÊN THIẾT BỊ
+// =====================================================
+router.post("/lookup-batch", async (req, res) => {
+  try {
+    const rawList = Array.isArray(req.body?.shareCodes) ? req.body.shareCodes : [];
+    const uniqueCodes = Array.from(
+      new Set(rawList.map(extractShareCode).filter(Boolean))
+    ).slice(0, 30);
+
+    if (uniqueCodes.length === 0) {
+      return res.json({
+        success: true,
+        totalReactions: 0,
+        totalHearts: 0,
+        totalUnboxed: 0,
+        totalActivity: 0,
+        boxes: [],
+      });
+    }
+
+    const placeholders = uniqueCodes.map(() => "?").join(",");
+    const [rows] = await pool.query(
+      `SELECT * FROM memory_boxes WHERE share_code IN (${placeholders}) ORDER BY created_at DESC`,
+      uniqueCodes
+    );
+
+    let totalReactions = 0;
+    let totalHearts = 0;
+    let totalUnboxed = 0;
+
+    const parsedBoxes = rows.map((row) => {
+      const reactions = parseReactions(row.reactions);
+      const hearts = Number(row.hearts_count || 0);
+      const unboxed = Number(row.unboxed_count || 0);
+      totalReactions += reactions.length;
+      totalHearts += hearts;
+      totalUnboxed += unboxed;
+      return {
+        ...row,
+        hearts_count: hearts,
+        unboxed_count: unboxed,
+        reactions,
+      };
+    });
+
+    return res.json({
+      success: true,
+      totalReactions,
+      totalHearts,
+      totalUnboxed,
+      totalActivity: totalReactions + totalHearts,
+      boxes: parsedBoxes,
+    });
+  } catch (error) {
+    console.error("Lookup batch memory boxes error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Không thể tải danh sách hộp quà kỷ niệm.",
+      error: error.message,
+    });
+  }
+});
+
+// =====================================================
 // 3. LẤY DANH SÁCH HỘP QUÀ CỦA TÔI KÈM HOẠT ĐỘNG & PHẢN HỒI
 // =====================================================
 router.get("/user/my-boxes", authenticateUser, requireAuth, async (req, res) => {

@@ -115,6 +115,7 @@ function App() {
 
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalTab, setAuthModalTab] = useState<"login" | "register">("login");
+  const [reopenMyBoxesAfterAuth, setReopenMyBoxesAfterAuth] = useState(false);
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
   const [favoritesModalOpen, setFavoritesModalOpen] = useState(false);
   const [viewMode, setViewMode] = useState<"store" | "admin">("store");
@@ -147,62 +148,118 @@ function App() {
     fetchFavorites();
   }, [fetchFavorites]);
 
-  // Đánh thức Render backend ngay khi vừa mở Web/App để loại bỏ Cold Start 30-50s
+  // Đánh thức Render backend & xác thực phiên đăng nhập hiện tại (tự động xóa phiên đã hết hạn)
   useEffect(() => {
     fetch(`${API_URL}/api/health`).catch(() => {});
   }, []);
 
-  // Đồng bộ hoạt động (thả tim + phản hồi người nhận) trên các Hộp Quà Kỷ Niệm của tài khoản
-  const fetchBoxReactionsSummary = useCallback(async () => {
-    if (!token || !user) {
-      setTotalBoxReactions(0);
-      setSeenBoxReactions(0);
-      return;
-    }
-    try {
-      // Tự động gắn các hộp quà vừa tạo trên trình duyệt này vào tài khoản (nếu chưa có user_id)
+  useEffect(() => {
+    if (!token) return;
+    let cancelled = false;
+    (async () => {
       try {
-        const rawCodes = localStorage.getItem("giftai_created_box_codes");
-        const localCodes = rawCodes ? JSON.parse(rawCodes) : [];
-        if (Array.isArray(localCodes) && localCodes.length > 0) {
-          await fetch(`${API_URL}/api/memory-box/user/claim`, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${token}`,
-            },
-            body: JSON.stringify({ shareCodes: localCodes }),
-          });
+        const res = await fetch(`${API_URL}/api/auth/me`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (cancelled) return;
+        if (res.status === 401) {
+          localStorage.removeItem("giftfinder_token");
+          localStorage.removeItem("giftfinder_user");
+          setToken(null);
+          setUser(null);
+          setViewMode("store");
+          setFavoriteNames(new Set());
+          return;
+        }
+        const data = await res.json();
+        if (data.success && data.user) {
+          setUser(data.user);
+          localStorage.setItem("giftfinder_user", JSON.stringify(data.user));
         }
       } catch {
-        // ignore auto-claim network errors
+        // ignore transient network errors
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
+
+  // Đồng bộ hoạt động (thả tim + phản hồi người nhận) trên các Hộp Quà Kỷ Niệm của tài khoản & thiết bị
+  const fetchBoxReactionsSummary = useCallback(async () => {
+    try {
+      const rawCodes = localStorage.getItem("giftai_created_box_codes");
+      const localCodes: string[] = rawCodes ? JSON.parse(rawCodes) : [];
+
+      if (token && user) {
+        // Tự động gắn các hộp quà vừa tạo trên trình duyệt này vào tài khoản (không cần nhập mã thủ công)
+        if (Array.isArray(localCodes) && localCodes.length > 0) {
+          try {
+            await fetch(`${API_URL}/api/memory-box/user/claim`, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`,
+              },
+              body: JSON.stringify({ shareCodes: localCodes }),
+            });
+          } catch {
+            // ignore auto-claim network errors
+          }
+        }
+
+        const savedSeen = Number(
+          localStorage.getItem(`giftai_seen_box_reactions_${user.id}`) || "0"
+        );
+        setSeenBoxReactions(Number.isFinite(savedSeen) ? savedSeen : 0);
+
+        const res = await fetch(`${API_URL}/api/memory-box/user/my-boxes`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (res.status === 401) {
+          localStorage.removeItem("giftfinder_token");
+          localStorage.removeItem("giftfinder_user");
+          setToken(null);
+          setUser(null);
+          return;
+        }
+        const data = await res.json();
+        if (data.success) {
+          const total =
+            typeof data.totalActivity === "number"
+              ? data.totalActivity
+              : typeof data.totalReactions === "number"
+                ? data.totalReactions + Number(data.totalHearts || 0)
+                : Array.isArray(data.boxes)
+                  ? data.boxes.reduce(
+                      (acc: number, b: { reactions?: unknown[]; hearts_count?: number }) =>
+                        acc +
+                        (Array.isArray(b.reactions) ? b.reactions.length : 0) +
+                        Number(b.hearts_count || 0),
+                      0
+                    )
+                  : 0;
+          setTotalBoxReactions(total);
+        }
+        return;
       }
 
-      const savedSeen = Number(
-        localStorage.getItem(`giftai_seen_box_reactions_${user.id}`) || "0"
-      );
-      setSeenBoxReactions(Number.isFinite(savedSeen) ? savedSeen : 0);
-
-      const res = await fetch(`${API_URL}/api/memory-box/user/my-boxes`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const data = await res.json();
-      if (data.success) {
-        const total =
-          typeof data.totalActivity === "number"
-            ? data.totalActivity
-            : typeof data.totalReactions === "number"
-              ? data.totalReactions + Number(data.totalHearts || 0)
-              : Array.isArray(data.boxes)
-                ? data.boxes.reduce(
-                    (acc: number, b: { reactions?: unknown[]; hearts_count?: number }) =>
-                      acc +
-                      (Array.isArray(b.reactions) ? b.reactions.length : 0) +
-                      Number(b.hearts_count || 0),
-                    0
-                  )
-                : 0;
-        setTotalBoxReactions(total);
+      // Chế độ chưa đăng nhập: vẫn kiểm tra hoạt động của các hộp quà đã tạo trên thiết bị này
+      if (Array.isArray(localCodes) && localCodes.length > 0) {
+        const savedSeen = Number(localStorage.getItem("giftai_seen_box_reactions_guest") || "0");
+        setSeenBoxReactions(Number.isFinite(savedSeen) ? savedSeen : 0);
+        const batchRes = await fetch(`${API_URL}/api/memory-box/lookup-batch`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ shareCodes: localCodes }),
+        });
+        const batchData = await batchRes.json();
+        if (batchData.success && typeof batchData.totalActivity === "number") {
+          setTotalBoxReactions(batchData.totalActivity);
+        }
+      } else {
+        setTotalBoxReactions(0);
+        setSeenBoxReactions(0);
       }
     } catch {
       // ignore network flicker
@@ -211,7 +268,6 @@ function App() {
 
   useEffect(() => {
     fetchBoxReactionsSummary();
-    if (!token || !user) return;
     const onFocus = () => fetchBoxReactionsSummary();
     window.addEventListener("focus", onFocus);
     const timer = window.setInterval(fetchBoxReactionsSummary, 45000);
@@ -228,9 +284,10 @@ function App() {
       const target = typeof countValue === "number" ? countValue : totalBoxReactions;
       setTotalBoxReactions(target);
       setSeenBoxReactions(target);
-      if (user) {
-        localStorage.setItem(`giftai_seen_box_reactions_${user.id}`, String(target));
-      }
+      const storageKey = user
+        ? `giftai_seen_box_reactions_${user.id}`
+        : "giftai_seen_box_reactions_guest";
+      localStorage.setItem(storageKey, String(target));
     },
     [totalBoxReactions, user]
   );
@@ -238,6 +295,10 @@ function App() {
   const handleAuthSuccess = (newUser: User, newToken: string) => {
     setUser(newUser);
     setToken(newToken);
+    if (reopenMyBoxesAfterAuth) {
+      setReopenMyBoxesAfterAuth(false);
+      setMyMemoryBoxesOpen(true);
+    }
   };
 
   const handleLogout = () => {
@@ -2093,6 +2154,11 @@ function App() {
             initialRelationship={relationship}
             token={token}
             onBoxCreated={() => fetchBoxReactionsSummary()}
+            onOpenMyBoxes={() => {
+              setMemoryBoxModalOpen(false);
+              markBoxReactionsAsSeen();
+              setMyMemoryBoxesOpen(true);
+            }}
             onOpenViewer={(code) => {
               setMemoryBoxModalOpen(false);
               setViewerShareCode(code);
@@ -2115,6 +2181,16 @@ function App() {
             onCreateNew={() => {
               setSelectedProductForBox(null);
               setMemoryBoxModalOpen(true);
+            }}
+            onRequestLogin={() => {
+              localStorage.removeItem("giftfinder_token");
+              localStorage.removeItem("giftfinder_user");
+              setToken(null);
+              setUser(null);
+              setMyMemoryBoxesOpen(false);
+              setReopenMyBoxesAfterAuth(true);
+              setAuthModalTab("login");
+              setAuthModalOpen(true);
             }}
             onReactionsSynced={(total) => markBoxReactionsAsSeen(total)}
           />

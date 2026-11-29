@@ -28,6 +28,7 @@ interface MemoryBoxModalProps {
   token?: string | null;
   onOpenViewer?: (shareCode: string) => void;
   onBoxCreated?: (box: MemoryBox) => void;
+  onOpenMyBoxes?: () => void;
 }
 
 const CREATED_BOX_CODES_KEY = "giftai_created_box_codes";
@@ -121,6 +122,7 @@ export function MemoryBoxModal({
   token,
   onOpenViewer,
   onBoxCreated,
+  onOpenMyBoxes,
 }: MemoryBoxModalProps) {
   const storyCardRef = useRef<HTMLDivElement | null>(null);
 
@@ -566,6 +568,17 @@ export function MemoryBoxModal({
                 >
                   Tạo hộp quà mới
                 </button>
+                {onOpenMyBoxes && (
+                  <button
+                    className="secondary-btn"
+                    onClick={() => {
+                      onClose();
+                      onOpenMyBoxes();
+                    }}
+                  >
+                    💌 Xem hộp quà & phản hồi
+                  </button>
+                )}
                 <button className="primary-btn" onClick={onClose}>
                   Hoàn tất
                 </button>
