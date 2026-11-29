@@ -13,6 +13,558 @@ function normalizeKeyword(value) {
     .replace(/\s+/g, " ");
 }
 
+function stripDiacritics(value) {
+  return String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D");
+}
+
+// Bảng phục hồi cụm từ tiếng Việt KHÔNG DẤU -> CÓ DẤU an toàn theo ngữ cảnh (ưu tiên cụm dài trước, tránh nhầm đồng âm như "cho"/"chó", "me"/"mẹ"/"mê", "bo"/"bố"/"bộ")
+const NO_ACCENT_PHRASE_MAP = [
+  // Cụm văn hóa / dân tộc / quốc tịch / vùng miền (ưu tiên dài trước)
+  ["nguoi phuong tay", "người phương tây"],
+  ["khach nuoc ngoai", "khách nước ngoài"],
+  ["nguoi nuoc ngoai", "người nước ngoài"],
+  ["ban nuoc ngoai", "bạn nước ngoài"],
+  ["sep nuoc ngoai", "sếp nước ngoài"],
+  ["doi tac nuoc ngoai", "đối tác nước ngoài"],
+  ["nguoi ngoai quoc", "người ngoại quốc"],
+  ["dan toc thieu so", "dân tộc thiểu số"],
+  ["ban nguoi tay", "bạn người tày"],
+  ["dan toc tay", "dân tộc tày"],
+  ["nguoi tay", "người tày"],
+  ["nguoi nung", "người nùng"],
+  ["dan toc nung", "dân tộc nùng"],
+  ["nguoi thai", "người thái"],
+  ["dan toc thai", "dân tộc thái"],
+  ["nguoi mong", "người mông"],
+  ["dan toc mong", "dân tộc mông"],
+  ["nguoi muong", "người mường"],
+  ["nguoi dao", "người dao"],
+  ["nguoi e de", "người ê đê"],
+  ["nguoi cham", "người chăm"],
+  ["nguoi nhat ban", "người nhật bản"],
+  ["ban nguoi nhat", "bạn người nhật"],
+  ["sep nguoi nhat", "sếp người nhật"],
+  ["nguoi nhat", "người nhật"],
+  ["nhat ban", "nhật bản"],
+  ["ban nhat", "bạn nhật"],
+  ["sep nhat", "sếp nhật"],
+  ["doi tac nhat", "đối tác nhật"],
+  ["o nhat", "ở nhật"],
+  ["nguoi han quoc", "người hàn quốc"],
+  ["ban nguoi han", "bạn người hàn"],
+  ["sep nguoi han", "sếp người hàn"],
+  ["nguoi han", "người hàn"],
+  ["han quoc", "hàn quốc"],
+  ["ban han", "bạn hàn"],
+  ["sep han", "sếp hàn"],
+  ["doi tac han", "đối tác hàn"],
+  ["o han", "ở hàn"],
+  ["nguoi trung quoc", "người trung quốc"],
+  ["nguoi trung", "người trung"],
+  ["trung quoc", "trung quốc"],
+  ["dai loan", "đài loan"],
+  ["nguoi hoa", "người hoa"],
+  ["nguoi chau au", "người châu âu"],
+  ["nguoi my", "người mỹ"],
+  ["nguoi anh", "người anh"],
+  ["nguoi phap", "người pháp"],
+  ["nguoi duc", "người đức"],
+  ["nguoi uc", "người úc"],
+  ["o my", "ở mỹ"],
+  ["o chau au", "ở châu âu"],
+  ["o uc", "ở úc"],
+  ["mien nui", "miền núi"],
+  ["vung cao", "vùng cao"],
+  ["tay bac", "tây bắc"],
+  ["dong bac", "đông bắc"],
+  ["tay nguyen", "tây nguyên"],
+  ["mien bac", "miền bắc"],
+  ["mien trung", "miền trung"],
+  ["mien nam", "miền nam"],
+  ["mien tay", "miền tây"],
+  ["ha noi", "hà nội"],
+  ["hai phong", "hải phòng"],
+  ["quang ninh", "quảng ninh"],
+  ["ngoai bac", "ngoài bắc"],
+  ["cao bang", "cao bằng"],
+  ["lang son", "lạng sơn"],
+  ["ha giang", "hà giang"],
+  ["lao cai", "lào cai"],
+  ["son la", "sơn la"],
+  ["dien bien", "điện biên"],
+  ["yen bai", "yên bái"],
+  ["bac kan", "bắc kạn"],
+  ["tuyen quang", "tuyên quang"],
+  ["thai nguyen", "thái nguyên"],
+  ["da nang", "đà nẵng"],
+  ["hoi an", "hội an"],
+  ["quang nam", "quảng nam"],
+  ["quy nhon", "quy nhơn"],
+  ["nghe an", "nghệ an"],
+  ["thanh hoa", "thanh hóa"],
+  ["sai gon", "sài gòn"],
+  ["ho chi minh", "hồ chí minh"],
+  ["can tho", "cần thơ"],
+  ["vung tau", "vũng tàu"],
+  ["binh duong", "bình dương"],
+  ["dong nai", "đồng nai"],
+  ["mua dong", "mùa đông"],
+  ["troi lanh", "trời lạnh"],
+  ["o hue", "ở huế"],
+
+  // Mối quan hệ & Độ tuổi (tránh nhầm "me" với "mê", "bo" với "bộ", "cho" với "chó")
+  ["nguoi yeu cu", "người yêu cũ"],
+  ["nguoi yeu", "người yêu"],
+  ["nguoi lon tuoi", "người lớn tuổi"],
+  ["nguoi cao tuoi", "người cao tuổi"],
+  ["nguoi gia", "người già"],
+  ["trung nien", "trung niên"],
+  ["con gai nho tuoi", "con gái nhỏ tuổi"],
+  ["con trai nho tuoi", "con trai nhỏ tuổi"],
+  ["nho tuoi", "nhỏ tuổi"],
+  ["ban gai", "bạn gái"],
+  ["ban trai", "bạn trai"],
+  ["ban than", "bạn thân"],
+  ["dong nghiep", "đồng nghiệp"],
+  ["vo yeu", "vợ yêu"],
+  ["chong yeu", "chồng yêu"],
+  ["em gai", "em gái"],
+  ["chi gai", "chị gái"],
+  ["con gai", "con gái"],
+  ["be gai", "bé gái"],
+  ["be trai", "bé trai"],
+  ["tre em", "trẻ em"],
+  ["thieu nhi", "thiếu nhi"],
+  ["bo me", "bố mẹ"],
+  ["ba me", "ba mẹ"],
+  ["ong ba", "ông bà"],
+  ["ong noi", "ông nội"],
+  ["ong ngoai", "ông ngoại"],
+  ["ba noi", "bà nội"],
+  ["ba ngoai", "bà ngoại"],
+  ["thay giao", "thầy giáo"],
+  ["co giao", "cô giáo"],
+  ["thay co", "thầy cô"],
+  ["sep nam", "sếp nam"],
+  ["sep nu", "sếp nữ"],
+  ["tang sep", "tặng sếp"],
+  ["cho sep", "cho sếp"],
+  ["doi tac", "đối tác"],
+  ["hoc sinh", "học sinh"],
+  ["sinh vien", "sinh viên"],
+  ["ngay cua me", "ngày của mẹ"],
+  ["ngay cua cha", "ngày của cha"],
+  ["ngay cua bo", "ngày của bố"],
+  ["tang me", "tặng mẹ"],
+  ["cho me", "cho mẹ"],
+  ["me chong", "mẹ chồng"],
+  ["me vo", "mẹ vợ"],
+  ["me toi", "mẹ tôi"],
+  ["tang bo", "tặng bố"],
+  ["cho bo", "cho bố"],
+  ["bo chong", "bố chồng"],
+  ["bo vo", "bố vợ"],
+  ["bo toi", "bố tôi"],
+  ["tang vo", "tặng vợ"],
+  ["cho vo", "cho vợ"],
+  ["tang chong", "tặng chồng"],
+  ["cho chong", "cho chồng"],
+  ["tang ong", "tặng ông"],
+  ["cho ong", "cho ông"],
+  ["tang ba", "tặng bà"],
+  ["cho ba", "cho bà"],
+  ["cho ban", "cho bạn"],
+  ["tang ban", "tặng bạn"],
+  ["nguoi dan ong", "người đàn ông"],
+  ["dan ong", "đàn ông"],
+  ["phu nu viet nam", "phụ nữ việt nam"],
+  ["quoc te phu nu", "quốc tế phụ nữ"],
+  ["quoc te nam gioi", "quốc tế nam giới"],
+  ["ngay cua con trai", "ngày của con trai"],
+  ["phu nu", "phụ nữ"],
+  ["nam gioi", "nam giới"],
+  ["phai manh", "phái mạnh"],
+  ["phai dep", "phái đẹp"],
+
+  // Dịp lễ
+  ["sinh nhat", "sinh nhật"],
+  ["giang sinh", "giáng sinh"],
+  ["phuc sinh", "phục sinh"],
+  ["tot nghiep", "tốt nghiệp"],
+  ["ra truong", "ra trường"],
+  ["cu nhan", "cử nhân"],
+  ["tan gia", "tân gia"],
+  ["nha moi", "nhà mới"],
+  ["khai truong", "khai trương"],
+  ["ky niem", "kỷ niệm"],
+  ["ki niem", "kỷ niệm"],
+  ["nha giao", "nhà giáo"],
+  ["qua tet", "quà tết"],
+  ["bieu tet", "biếu tết"],
+  ["ngay tet", "ngày tết"],
+  ["dip tet", "dịp tết"],
+  ["nam moi", "năm mới"],
+  ["le tinh nhan", "lễ tình nhân"],
+  ["valentine trang", "valentine trắng"],
+  ["xin loi", "xin lỗi"],
+  ["lam lanh", "làm lành"],
+  ["hoa giai", "hòa giải"],
+  ["chua lanh", "chữa lành"],
+  ["thang chuc", "thăng chức"],
+  ["ngay cuoi", "ngày cưới"],
+  ["hoa trang", "hóa trang"],
+  ["bi ngo", "bí ngô"],
+
+  // Ngân sách
+  ["khong qua", "không quá"],
+  ["toi da", "tối đa"],
+  ["toi thieu", "tối thiểu"],
+  ["tro len", "trở lên"],
+  ["gia re", "giá rẻ"],
+  ["tiet kiem", "tiết kiệm"],
+  ["kinh phi", "kinh phí"],
+  ["ngan sach", "ngân sách"],
+  ["binh dan", "bình dân"],
+  ["dat tien", "đắt tiền"],
+  ["hang hieu", "hàng hiệu"],
+  ["tam gia", "tầm giá"],
+  ["duoi", "dưới"],
+  ["tren", "trên"],
+  ["khoang", "khoảng"],
+  ["trieu", "triệu"],
+  ["nghin", "nghìn"],
+  ["ngan", "ngàn"],
+
+  // Chơi đàn & Nhạc cụ & Âm nhạc
+  ["choi dan", "chơi đàn"],
+  ["danh dan", "đánh đàn"],
+  ["tap dan", "tập đàn"],
+  ["hoc dan", "học đàn"],
+  ["thich dan", "thích đàn"],
+  ["me dan", "mê đàn"],
+  ["nhac cu", "nhạc cụ"],
+  ["trong cajon", "trống cajon"],
+  ["danh trong", "đánh trống"],
+  ["choi trong", "chơi trống"],
+  ["thoi sao", "thổi sáo"],
+  ["sao truc", "sáo trúc"],
+  ["nghe nhac", "nghe nhạc"],
+  ["am nhac", "âm nhạc"],
+  ["thich nhac", "thích nhạc"],
+  ["me nhac", "mê nhạc"],
+  ["ca hat", "ca hát"],
+  ["dia than", "đĩa than"],
+  ["may nghe nhac", "máy nghe nhạc"],
+
+  // Thú cưng & Động vật (xử lý tinh tế "cho"/"chó" và "me"/"mê"!)
+  ["thich meo", "thích mèo"],
+  ["yeu meo", "yêu mèo"],
+  ["nuoi meo", "nuôi mèo"],
+  ["me meo", "mê mèo"],
+  ["con meo", "con mèo"],
+  ["hinh meo", "hình mèo"],
+  ["meo con", "mèo con"],
+  ["meo hoang thuong", "mèo hoàng thượng"],
+  ["meo than tai", "mèo thần tài"],
+  ["meo no", "mèo nổ"],
+  ["cu meo", "cú mèo"],
+  ["thich cho", "thích chó"],
+  ["yeu cho", "yêu chó"],
+  ["nuoi cho", "nuôi chó"],
+  ["me cho", "mê chó"],
+  ["con cho", "con chó"],
+  ["cho cung", "chó cưng"],
+  ["cun cung", "cún cưng"],
+  ["hinh cho", "hình chó"],
+  ["cho meo", "chó mèo"],
+  ["thu cung", "thú cưng"],
+  ["nuoi thu", "nuôi thú"],
+  ["dong vat", "động vật"],
+  ["chuot hamster", "chuột hamster"],
+  ["chuot lang nuoc", "chuột lang nước"],
+  ["chuot lang", "chuột lang"],
+  ["chuot bach", "chuột bạch"],
+  ["bo u", "bọ ú"],
+  ["nhim kieng", "nhím kiểng"],
+  ["thich vit", "thích vịt"],
+  ["yeu vit", "yêu vịt"],
+  ["con vit", "con vịt"],
+  ["vit vang", "vịt vàng"],
+  ["vit con", "vịt con"],
+  ["hinh vit", "hình vịt"],
+  ["ga con", "gà con"],
+  ["con ga", "con gà"],
+  ["thich ga", "thích gà"],
+  ["yeu ga", "yêu gà"],
+  ["hinh ga", "hình gà"],
+  ["con tho", "con thỏ"],
+  ["thich tho", "thích thỏ"],
+  ["yeu tho", "yêu thỏ"],
+  ["nuoi tho", "nuôi thỏ"],
+  ["tho bong", "thỏ bông"],
+  ["gau truc", "gấu trúc"],
+  ["con heo", "con heo"],
+  ["heo hong", "heo hồng"],
+  ["heo bong", "heo bông"],
+  ["heo dat", "heo đất"],
+  ["thich heo", "thích heo"],
+  ["chim canh cut", "chim cánh cụt"],
+  ["canh cut", "cánh cụt"],
+  ["chim vet", "chim vẹt"],
+  ["nuoi chim", "nuôi chim"],
+  ["thich chim", "thích chim"],
+  ["thich vet", "thích vẹt"],
+  ["nuoi ca", "nuôi cá"],
+  ["ca canh", "cá cảnh"],
+  ["be ca", "bể cá"],
+  ["ho ca", "hồ cá"],
+  ["thuy sinh", "thủy sinh"],
+  ["ca map", "cá mập"],
+  ["rua bien", "rùa biển"],
+  ["con rua", "con rùa"],
+  ["nuoi rua", "nuôi rùa"],
+  ["thich rua", "thích rùa"],
+  ["bach tuoc", "bạch tuộc"],
+  ["hai cau", "hải cẩu"],
+  ["rai ca", "rái cá"],
+  ["khung long", "khủng long"],
+  ["con cao", "con cáo"],
+  ["con soc", "con sóc"],
+  ["ky lan", "kỳ lân"],
+
+  // Các sở thích phổ biến
+  ["do thu cong", "đồ thủ công"],
+  ["thu cong", "thủ công"],
+  ["theu tay", "thêu tay"],
+  ["dan len", "đan len"],
+  ["moc len", "móc len"],
+  ["dat set", "đất sét"],
+  ["tu lam nen", "tự làm nến"],
+  ["con dau sap", "con dấu sáp"],
+  ["gap giay", "gấp giấy"],
+  ["kheo tay", "khéo tay"],
+  ["nha go diy", "nhà gỗ diy"],
+  ["ve tranh", "vẽ tranh"],
+  ["thich ve", "thích vẽ"],
+  ["me ve", "mê vẽ"],
+  ["tap ve", "tập vẽ"],
+  ["hoi hoa", "hội họa"],
+  ["my thuat", "mỹ thuật"],
+  ["to mau", "tô màu"],
+  ["mau nuoc", "màu nước"],
+  ["bang ve", "bảng vẽ"],
+  ["gia ve", "giá vẽ"],
+  ["so ve", "sổ vẽ"],
+  ["tranh so hoa", "tranh số hóa"],
+  ["tranh dinh da", "tranh đính đá"],
+  ["doc sach", "đọc sách"],
+  ["thich sach", "thích sách"],
+  ["me sach", "mê sách"],
+  ["doc truyen", "đọc truyện"],
+  ["thich truyen", "thích truyện"],
+  ["truyen tranh", "truyện tranh"],
+  ["truyen co tich", "truyện cổ tích"],
+  ["tieu thuyet", "tiểu thuyết"],
+  ["the thao", "thể thao"],
+  ["da bong", "đá bóng"],
+  ["bong da", "bóng đá"],
+  ["da banh", "đá banh"],
+  ["cau long", "cầu lông"],
+  ["bong ro", "bóng rổ"],
+  ["bong ban", "bóng bàn"],
+  ["bong chuyen", "bóng chuyền"],
+  ["chay bo", "chạy bộ"],
+  ["dap xe", "đạp xe"],
+  ["boi loi", "bơi lội"],
+  ["di boi", "đi bơi"],
+  ["truot van", "trượt ván"],
+  ["vo thuat", "võ thuật"],
+  ["tap gym", "tập gym"],
+  ["van dong", "vận động"],
+  ["the duc", "thể dục"],
+  ["cau ca", "câu cá"],
+  ["di cau", "đi câu"],
+  ["can cau", "cần câu"],
+  ["cam trai", "cắm trại"],
+  ["da ngoai", "dã ngoại"],
+  ["leo nui", "leo núi"],
+  ["di phuot", "đi phượt"],
+  ["ngoai troi", "ngoài trời"],
+  ["du lich", "du lịch"],
+  ["trong cay", "trồng cây"],
+  ["lam vuon", "làm vườn"],
+  ["cay canh", "cây cảnh"],
+  ["sen da", "sen đá"],
+  ["chau cay", "chậu cây"],
+  ["nau an", "nấu ăn"],
+  ["lam banh", "làm bánh"],
+  ["nha bep", "nhà bếp"],
+  ["noi tro", "nội trợ"],
+  ["an uong", "ăn uống"],
+  ["an vat", "ăn vặt"],
+  ["do an", "đồ ăn"],
+  ["am thuc", "ẩm thực"],
+  ["banh keo", "bánh kẹo"],
+  ["trai cay say", "trái cây sấy"],
+  ["dac san", "đặc sản"],
+  ["ca phe", "cà phê"],
+  ["pha che", "pha chế"],
+  ["tra dao", "trà đạo"],
+  ["uong tra", "uống trà"],
+  ["thich tra", "thích trà"],
+  ["chup anh", "chụp ảnh"],
+  ["chup hinh", "chụp hình"],
+  ["nhiep anh", "nhiếp ảnh"],
+  ["may anh", "máy ảnh"],
+  ["dien anh", "điện ảnh"],
+  ["phim anh", "phim ảnh"],
+  ["may chieu", "máy chiếu"],
+  ["choi game", "chơi game"],
+  ["thich game", "thích game"],
+  ["me game", "mê game"],
+  ["game thu", "game thủ"],
+  ["cong nghe", "công nghệ"],
+  ["ghep hinh", "ghép hình"],
+  ["co vua", "cờ vua"],
+  ["co tuong", "cờ tướng"],
+  ["danh co", "đánh cờ"],
+  ["choi co", "chơi cờ"],
+  ["xep hinh", "xếp hình"],
+  ["lap rap", "lắp ráp"],
+  ["tri tue", "trí tuệ"],
+  ["ma soi", "ma sói"],
+  ["lam dep", "làm đẹp"],
+  ["my pham", "mỹ phẩm"],
+  ["trang diem", "trang điểm"],
+  ["cham soc da", "chăm sóc da"],
+  ["cham soc ban than", "chăm sóc bản thân"],
+  ["thoi trang", "thời trang"],
+  ["phoi do", "phối đồ"],
+  ["mac dep", "mặc đẹp"],
+  ["nen thom", "nến thơm"],
+  ["tinh dau", "tinh dầu"],
+  ["thu gian", "thư giãn"],
+  ["tram huong", "trầm hương"],
+  ["chuong xoay", "chuông xoay"],
+  ["muoi tam", "muối tắm"],
+  ["gau bong", "gấu bông"],
+  ["thu bong", "thú bông"],
+  ["thien van", "thiên văn"],
+  ["khoa hoc", "khoa học"],
+  ["kham pha", "khám phá"],
+  ["vu tru", "vũ trụ"],
+  ["ngam sao", "ngắm sao"],
+  ["kinh thien van", "kính thiên văn"],
+  ["kinh hien vi", "kính hiển vi"],
+  ["viet lach", "viết lách"],
+  ["nhat ky", "nhật ký"],
+  ["so tay", "sổ tay"],
+  ["ghi chep", "ghi chép"],
+  ["thu phap", "thư pháp"],
+
+  // Tên món đồ cụ thể (Explicit items)
+  ["son moi", "son môi"],
+  ["son kem", "son kem"],
+  ["son duong", "son dưỡng"],
+  ["nuoc hoa", "nước hoa"],
+  ["hoa sap", "hoa sáp"],
+  ["hoa hong", "hoa hồng"],
+  ["bo hoa", "bó hoa"],
+  ["day chuyen", "dây chuyền"],
+  ["vong tay", "vòng tay"],
+  ["lac tay", "lắc tay"],
+  ["bong tai", "bông tai"],
+  ["trang suc", "trang sức"],
+  ["tui xach", "túi xách"],
+  ["vi da", "ví da"],
+  ["vi nu", "ví nữ"],
+  ["vi nam", "ví nam"],
+  ["that lung", "thắt lưng"],
+  ["dong ho", "đồng hồ"],
+  ["may rua mat", "máy rửa mặt"],
+  ["kem duong", "kem dưỡng"],
+  ["sua tam", "sữa tắm"],
+  ["may say toc", "máy sấy tóc"],
+  ["guong trang diem", "gương trang điểm"],
+  ["kep toc", "kẹp tóc"],
+  ["tui chuom", "túi chườm"],
+  ["may cao rau", "máy cạo râu"],
+  ["ao polo", "áo polo"],
+  ["ao so mi", "áo sơ mi"],
+  ["ca vat", "cà vạt"],
+  ["ban phim", "bàn phím"],
+  ["chuot gaming", "chuột gaming"],
+  ["tay cam choi game", "tay cầm chơi game"],
+  ["sac du phong", "sạc dự phòng"],
+  ["may massage", "máy massage"],
+  ["goi massage", "gối massage"],
+  ["bon ngam chan", "bồn ngâm chân"],
+  ["may do huyet ap", "máy đo huyết áp"],
+  ["yen sao", "yến sào"],
+  ["hong sam", "hồng sâm"],
+  ["nhan sam", "nhân sâm"],
+  ["tra hoa", "trà hoa"],
+  ["tra o long", "trà ô long"],
+  ["am chen", "ấm chén"],
+  ["khan choang", "khăn choàng"],
+  ["khan lua", "khăn lụa"],
+  ["khan len", "khăn len"],
+  ["cai ao", "cài áo"],
+  ["but ky", "bút ký"],
+  ["binh giu nhiet", "bình giữ nhiệt"],
+  ["cap da", "cặp da"],
+  ["coc su", "cốc sứ"],
+  ["goi tua lung", "gối tựa lưng"],
+  ["bat dia", "bát đĩa"],
+  ["noi chien", "nồi chiên"],
+  ["qua cau tuyet", "quả cầu tuyết"],
+  ["hop nhac", "hộp nhạc"],
+  ["khung anh", "khung ảnh"],
+  ["tham tap yoga", "thảm tập yoga"],
+  ["vot cau long", "vợt cầu lông"],
+  ["den ban", "đèn bàn"],
+  ["den ngu", "đèn ngủ"],
+  ["bup be", "búp bê"],
+  ["xe dieu khien", "xe điều khiển"],
+  ["bo qua", "bộ quà"],
+  ["hop qua", "hộp quà"],
+  ["tim qua", "tìm quà"],
+  ["qua tang", "quà tặng"],
+  ["tang qua", "tặng quà"],
+  ["mua qua", "mua quà"],
+  ["goi y", "gợi ý"],
+  ["thich", "thích"],
+  ["tuoi", "tuổi"],
+  ["meo", "mèo"],
+];
+
+const NO_ACCENT_REGEX_LIST = NO_ACCENT_PHRASE_MAP.map(([plain, accented]) => ({
+  plain,
+  accented,
+  re: new RegExp(
+    `(^|[\\s,.;:!?()/\\\\-])${plain.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?=[\\s,.;:!?()/\\\\-]|$)`,
+    "g"
+  ),
+}));
+
+function restoreVietnameseDiacriticsForNLU(value) {
+  let text = normalizeKeyword(value);
+  if (!text) return "";
+  // Xử lý "tam 300k" / "tam 1 trieu" mà không ảnh hưởng "sua tam" / "muoi tam"
+  text = text.replace(/(^|\s)tam(?=\s+\d)/g, "$1tầm");
+  // Chỉ áp dụng các quy tắc thay thế cho các cụm ASCII không dấu, hoàn toàn giữ nguyên các từ đã có dấu chuẩn
+  for (let i = 0; i < NO_ACCENT_REGEX_LIST.length; i++) {
+    const item = NO_ACCENT_REGEX_LIST[i];
+    if (!text.includes(item.plain)) continue;
+    text = text.replace(item.re, `$1${item.accented}`);
+  }
+  return text.replace(/\s+/g, " ").trim();
+}
+
 function normalizeUrl(value) {
   if (!value) return "";
   let url = String(value).trim();
@@ -1293,6 +1845,7 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
     n.includes("hộp quà tết") ||
     n.includes("hạt dinh dưỡng") ||
     n.includes("hạt macca") ||
+    n.includes("hạt điều") ||
     n.includes("hạt óc chó")
   ) {
     return {
@@ -1865,12 +2418,19 @@ function classifyGiftProductByTitle(name, price = null, existingCategory = "") {
     n.includes("khung ảnh") ||
     n.includes("khung hình") ||
     n.includes("album") ||
-    n.includes("hộp nhạc")
+    n.includes("hộp nhạc") ||
+    n.includes("tranh gạo") ||
+    n.includes("tranh đông hồ") ||
+    n.includes("tranh sơn mài") ||
+    n.includes("sơn mài") ||
+    n.includes("nón lá") ||
+    n.includes("quạt lụa") ||
+    n.includes("thổ cẩm")
   ) {
     return {
       valid: true,
       category: "Quà Lưu Niệm & Kỷ Niệm",
-      tags: "khung ảnh kỷ niệm hộp nhạc quà lưu niệm sinh nhật tốt nghiệp",
+      tags: "khung ảnh kỷ niệm hộp nhạc tranh gạo tranh đông hồ sơn mài nón lá quạt lụa thổ cẩm quà lưu niệm việt nam người nước ngoài nhật hàn người tày",
     };
   }
 
@@ -3932,7 +4492,345 @@ function extractUserInterests(fullText, recipientCode, effectiveGender) {
 }
 
 // =====================================================
-// 5. DETECT GIFT GOALS (PHÂN TÍCH SÂU ĐỐI TƯỢNG + TUỔI + GIỚI TÍNH + DỊP + KINH PHÍ + SỞ THÍCH)
+// 4.5. CULTURAL, ETHNIC & REGIONAL ORIGIN PROFILES (DÂN TỘC, QUỐC TỊCH, NƠI Ở)
+// =====================================================
+
+const CULTURAL_ORIGIN_PROFILES = {
+  japanese: {
+    label: "Người Nhật Bản",
+    reasonNote: "tinh tế, gọn gàng, đậm nét thủ công & trà/gốm Việt Nam, rất hợp văn hóa tặng quà Nhật Bản",
+    triggers: [
+      "người nhật", "nhật bản", "bạn nhật", "sếp nhật", "đối tác nhật",
+      "ở nhật", "khách nhật", "japanese",
+    ],
+    categories: [
+      "Trà & Sức Khỏe",
+      "Gia Dụng & Trà Đạo",
+      "Nghệ Thuật & DIY",
+      "Thiền & Chăm Sóc Bản Thân",
+      "Nến Thơm & Thư Giãn",
+      "Thời Trang & Quà Mẹ",
+      "Thủ Công & Handmade",
+    ],
+    items: [
+      "trà ô long trà sen thượng hạng việt nam",
+      "bộ ấm chén gốm sứ bát tràng",
+      "khăn lụa tơ tằm việt nam",
+      "trầm hương thiên nhiên hộp quà",
+      "mô hình gỗ hội an sài gòn lưu niệm",
+      "phin pha cà phê việt nam",
+      "socola việt nam hộp quà",
+    ],
+    searchQueries: [
+      "hộp quà trà sen trà ô long việt nam",
+      "khăn lụa tơ tằm quà tặng người nước ngoài",
+      "mô hình gỗ hội an sài gòn quà lưu niệm việt nam",
+      "trầm hương gốm sứ bát tràng hộp quà",
+    ],
+    boostTerms: [
+      "trà ", "ô long", "trà sen", "bát tràng", "gốm sứ", "tử sa", "khăn lụa",
+      "tơ tằm", "trầm hương", "hội an", "sài gòn", "miền tây", "thủ công",
+      "socola", "chocolate", "nến thơm", "cà phê", "phin", "hộp quà",
+    ],
+    preferPlatforms: ["traviet", "thienmochuong", "thegioitihon", "legendary", "henygarden", "firstsight"],
+    forbiddenTerms: [],
+  },
+  korean: {
+    label: "Người Hàn Quốc",
+    reasonNote: "đặc sản & quà lưu niệm Việt Nam đóng hộp sang trọng (cà phê, trà, socola, hạt dinh dưỡng, trầm hương), rất được người Hàn yêu thích",
+    triggers: [
+      "người hàn", "hàn quốc", "bạn hàn", "sếp hàn", "đối tác hàn",
+      "ở hàn", "khách hàn", "korean",
+    ],
+    categories: [
+      "Trà & Sức Khỏe",
+      "Ẩm Thực & Ăn Vặt",
+      "Quà Sức Khỏe Cao Cấp",
+      "Quà Valentine & Kỷ Niệm",
+      "Nến Thơm & Thư Giãn",
+      "Nghệ Thuật & DIY",
+      "Văn Phòng & Cafe",
+    ],
+    items: [
+      "cà phê phin việt nam đặc sản",
+      "trà sen trà ô long hộp quà",
+      "hộp quà hạt macca hạt điều trái cây sấy",
+      "socola việt nam nghệ nhân hộp quà",
+      "yến sào hộp quà sang trọng",
+      "khăn lụa tơ tằm nến thơm",
+      "mô hình gỗ sài gòn hội an lưu niệm",
+    ],
+    searchQueries: [
+      "hộp quà cà phê đặc sản việt nam",
+      "hộp quà hạt macca trái cây sấy đặc sản",
+      "hộp quà socola tươi việt nam",
+      "trà sen trà ô long hộp quà tặng",
+    ],
+    boostTerms: [
+      "cà phê", "coffee", "phin", "trà ", "ô long", "hạt ", "macca", "trái cây sấy",
+      "socola", "chocolate", "yến sào", "khăn lụa", "nến thơm", "trầm hương",
+      "hội an", "sài gòn", "bát tràng", "đặc sản",
+    ],
+    preferPlatforms: ["traviet", "legendary", "thienmochuong", "thegioitihon", "henygarden", "firstsight"],
+    forbiddenTerms: [],
+  },
+  chinese_taiwan: {
+    label: "Người Trung Quốc / Đài Loan",
+    reasonNote: "quà trà đạo, gốm sứ, trầm hương, sức khỏe cao cấp và tránh đồng hồ (kiêng kỵ văn hóa Hoa)",
+    triggers: [
+      "người trung quốc", "người trung", "trung quốc", "đài loan", "người hoa",
+      "sếp trung", "đối tác trung", "singapore", "chinese",
+    ],
+    categories: [
+      "Trà & Sức Khỏe",
+      "Gia Dụng & Trà Đạo",
+      "Thiền & Chăm Sóc Bản Thân",
+      "Quà Sức Khỏe Cao Cấp",
+      "Quà Khai Trương & Phong Thủy",
+      "Quà Tết & Sức Khỏe",
+    ],
+    items: [
+      "trà ô long trà shan tuyết thượng hạng",
+      "bộ ấm chén trà tử sa gốm bát tràng",
+      "vòng trầm hương thác khói trầm hương",
+      "yến sào hồng sâm hộp quà",
+      "hộp quà hạt dinh dưỡng đặc sản",
+    ],
+    searchQueries: [
+      "trà ô long thượng hạng hộp quà",
+      "bộ ấm chén trà tử sa bát tràng",
+      "trầm hương thiên nhiên hộp quà",
+      "hộp quà yến sào sức khỏe",
+    ],
+    boostTerms: [
+      "trà ", "ô long", "ấm chén", "tử sa", "bát tràng", "trầm hương",
+      "yến sào", "hạt dinh dưỡng", "macca", "cà phê", "khăn lụa", "socola",
+    ],
+    preferPlatforms: ["traviet", "thienmochuong", "firstsight", "legendary"],
+    // Kiêng kỵ tặng đồng hồ ("tống chung") trong văn hóa Trung Hoa
+    forbiddenTerms: ["đồng hồ"],
+  },
+  foreign_general: {
+    label: "Người nước ngoài / Khách quốc tế",
+    reasonNote: "đậm bản sắc thủ công & đặc sản Việt Nam (trà, cà phê, gốm Bát Tràng, trầm hương, mô hình Hội An/Sài Gòn, lụa tơ tằm)",
+    triggers: [
+      "người nước ngoài", "khách nước ngoài", "bạn nước ngoài", "sếp nước ngoài",
+      "đối tác nước ngoài", "người ngoại quốc", "người phương tây", "người tây",
+      "người mỹ", "người anh", "người pháp", "người đức", "người úc", "người châu âu",
+      "ở mỹ", "ở châu âu", "ở úc", "foreigner", "expat",
+    ],
+    categories: [
+      "Nghệ Thuật & DIY",
+      "Trà & Sức Khỏe",
+      "Gia Dụng & Trà Đạo",
+      "Thiền & Chăm Sóc Bản Thân",
+      "Quà Valentine & Kỷ Niệm",
+      "Thời Trang & Quà Mẹ",
+      "Thủ Công & Handmade",
+      "Văn Phòng & Cafe",
+    ],
+    items: [
+      "mô hình gỗ sài gòn hội an miền tây việt nam",
+      "trà việt thượng hạng hộp quà",
+      "bộ ấm chén bát đĩa gốm sứ bát tràng",
+      "vòng trầm hương thác khói việt nam",
+      "khăn lụa tơ tằm thủ công",
+      "socola việt nam nghệ nhân",
+      "phin pha cà phê việt nam",
+    ],
+    searchQueries: [
+      "mô hình gỗ hội an sài gòn lưu niệm việt nam",
+      "hộp quà trà việt nam đặc sản",
+      "gốm sứ bát tràng quà lưu niệm việt nam",
+      "khăn lụa tơ tằm quà tặng người nước ngoài",
+    ],
+    boostTerms: [
+      "hội an", "sài gòn", "miền tây", "việt nam", "bát tràng", "trà ", "ô long",
+      "trầm hương", "khăn lụa", "tơ tằm", "socola", "chocolate", "cà phê", "phin",
+      "gốm sứ", "thủ công", "handmade", "đặc sản", "nón lá", "thổ cẩm",
+    ],
+    preferPlatforms: ["thegioitihon", "traviet", "thienmochuong", "legendary", "craftandmore", "firstsight"],
+    forbiddenTerms: [],
+  },
+  ethnic_highland: {
+    label: "Bạn người Tày / Dân tộc vùng cao",
+    reasonNote: "ấm áp, thiết thực và hợp nét văn hóa vùng cao (trang sức bạc bình an tránh gió, khăn choàng giữ ấm, bình giữ nhiệt, trà ngon)",
+    triggers: [
+      "người tày", "dân tộc tày", "bạn người tày", "người nùng", "dân tộc nùng",
+      "người thái", "dân tộc thái", "người mông", "h'mông", "dân tộc mông",
+      "người dao", "người mường", "người ê đê", "người khmer", "người chăm",
+      "dân tộc thiểu số", "miền núi", "vùng cao", "tây bắc", "đông bắc", "tây nguyên",
+      "cao bằng", "lạng sơn", "hà giang", "lào cai", "sapa", "sơn la", "điện biên",
+      "yên bái", "bắc kạn", "tuyên quang", "thái nguyên",
+    ],
+    categories: [
+      "Trang Sức & Phụ Kiện Nữ",
+      "Thời Trang & Quà Mẹ",
+      "Văn Phòng & Đời Sống",
+      "Trà & Sức Khỏe",
+      "Thủ Công & Handmade",
+      "Chăm Sóc Sức Khỏe",
+      "Phụ Kiện Nam",
+    ],
+    items: [
+      "trang sức bạc vòng bạc dây chuyền bạc bình an",
+      "khăn choàng cổ ấm áp khăn lụa khăn len",
+      "bình giữ nhiệt inox 304",
+      "trà thảo mộc trà ngon ấm người",
+      "túi chườm ấm giữ nhiệt",
+      "đồ da đồ thủ công thổ cẩm thiết thực",
+    ],
+    searchQueries: [
+      "vòng tay bạc dây chuyền bạc s925",
+      "khăn choàng cổ len lụa ấm áp",
+      "bình giữ nhiệt inox 304 cao cấp",
+      "túi thổ cẩm thủ công quà tặng",
+    ],
+    boostTerms: [
+      "bạc", "silver", "s925", "khăn choàng", "khăn len", "khăn lụa", "bình giữ nhiệt",
+      "ly giữ nhiệt", "túi chườm", "túi sưởi", "trà ", "thảo mộc", "thổ cẩm",
+      "thủ công", "handmade", "ấm áp", "cốc hâm nóng",
+    ],
+    preferPlatforms: ["helios", "elmich", "traviet", "craftandmore"],
+    forbiddenTerms: [],
+  },
+  north_cold: {
+    label: "Miền Bắc / Khí hậu se lạnh",
+    reasonNote: "ấm áp và tinh tế, rất hợp thời tiết se lạnh miền Bắc (khăn choàng, bình giữ nhiệt, cốc hâm nóng, trà ngon, nến thơm)",
+    triggers: [
+      "miền bắc", "hà nội", "hải phòng", "quảng ninh", "ngoài bắc",
+      "ở bắc", "mùa đông", "trời lạnh",
+    ],
+    categories: [
+      "Thời Trang & Quà Mẹ",
+      "Văn Phòng & Đời Sống",
+      "Văn Phòng & Cafe",
+      "Nến Thơm & Thư Giãn",
+      "Chăm Sóc Sức Khỏe",
+      "Trà & Sức Khỏe",
+    ],
+    items: [
+      "khăn len khăn choàng cổ ấm áp",
+      "bình giữ nhiệt inox 304",
+      "cốc sứ hâm nóng 55 độ",
+      "nến thơm tinh dầu ấm phòng",
+      "túi chườm ấm tay bụng",
+      "trà hoa thảo mộc ấm người",
+    ],
+    searchQueries: [
+      "khăn len khăn choàng cổ mùa đông",
+      "cốc hâm nóng 55 độ giữ nhiệt",
+      "bình giữ nhiệt inox 304",
+      "nến thơm tinh dầu ấm áp",
+    ],
+    boostTerms: [
+      "khăn len", "khăn choàng", "bình giữ nhiệt", "hâm nóng", "túi chườm",
+      "túi sưởi", "nến thơm", "trà ", "ấm chén", "gối ôm",
+    ],
+    preferPlatforms: ["elmich", "henygarden", "traviet", "firstsight"],
+    forbiddenTerms: [],
+  },
+  central_vietnam: {
+    label: "Miền Trung (Đà Nẵng / Huế / Hội An)",
+    reasonNote: "nhẹ nhàng, tinh tế và gần gũi với phong cách sống miền Trung (trà, trầm hương, nến thơm, mô hình Hội An, bình giữ nhiệt)",
+    triggers: [
+      "miền trung", "đà nẵng", "ở huế", "người huế", "hội an", "quảng nam",
+      "nha trang", "quy nhơn", "nghệ an", "thanh hóa",
+    ],
+    categories: [
+      "Trà & Sức Khỏe",
+      "Thiền & Chăm Sóc Bản Thân",
+      "Nến Thơm & Thư Giãn",
+      "Văn Phòng & Đời Sống",
+      "Nghệ Thuật & DIY",
+    ],
+    items: [
+      "trà sen trà thảo mộc",
+      "trầm hương nến thơm thư giãn",
+      "mô hình gỗ hội an lưu niệm",
+      "bình giữ nhiệt tiện dụng",
+    ],
+    searchQueries: [
+      "mô hình gỗ hội an diy",
+      "trà thảo mộc nến thơm thư giãn",
+      "bình giữ nhiệt inox 304",
+    ],
+    boostTerms: [
+      "hội an", "trầm hương", "trà ", "nến thơm", "bình giữ nhiệt", "gốm sứ", "bát tràng",
+    ],
+    preferPlatforms: ["thegioitihon", "thienmochuong", "traviet", "henygarden", "elmich"],
+    forbiddenTerms: [],
+  },
+  south_vietnam: {
+    label: "Miền Nam / Sài Gòn (Khí hậu nắng ấm)",
+    reasonNote: "trẻ trung, thoáng mát & thiết thực cho khí hậu nắng ấm miền Nam (tránh đồ len dày mùa đông)",
+    triggers: [
+      "miền nam", "sài gòn", "tphcm", "tp hcm", "hồ chí minh", "miền tây",
+      "cần thơ", "vũng tàu", "bình dương", "đồng nai",
+    ],
+    categories: [
+      "Văn Phòng & Đời Sống",
+      "Văn Phòng & Cafe",
+      "Nến Thơm & Thư Giãn",
+      "Nghệ Thuật & DIY",
+      "Ẩm Thực & Ăn Vặt",
+    ],
+    items: [
+      "bình giữ nhiệt lạnh inox 304",
+      "cà phê đặc sản trà trái cây",
+      "mô hình gỗ sài gòn miền tây",
+      "nến thơm tinh dầu thơm phòng",
+    ],
+    searchQueries: [
+      "bình giữ nhiệt lạnh inox 304",
+      "mô hình gỗ sài gòn miền tây diy",
+      "nến thơm tinh dầu thư giãn",
+    ],
+    boostTerms: [
+      "sài gòn", "miền tây", "bình giữ nhiệt", "ly giữ nhiệt", "cà phê",
+      "nến thơm", "socola", "mỹ phẩm", "nước hoa",
+    ],
+    preferPlatforms: ["thegioitihon", "elmich", "henygarden", "legendary", "ofelia"],
+    forbiddenTerms: ["khăn len", "túi sưởi", "mùa đông"],
+  },
+};
+
+function extractCulturalOrigin(fullText) {
+  if (!fullText) return null;
+  // Kiểm tra theo thứ tự cụ thể -> tổng quát (nhật/hàn/trung/dân tộc trước người nước ngoài chung)
+  const order = [
+    "japanese",
+    "korean",
+    "chinese_taiwan",
+    "ethnic_highland",
+    "foreign_general",
+    "north_cold",
+    "central_vietnam",
+    "south_vietnam",
+  ];
+  for (const key of order) {
+    const prof = CULTURAL_ORIGIN_PROFILES[key];
+    if (prof.triggers.some((t) => fullText.includes(t))) {
+      return { key, ...prof };
+    }
+  }
+  return null;
+}
+
+function evaluateCulturalMatch(row, nameLower, culturalOrigin) {
+  if (!culturalOrigin) return { matched: false, bonus: 0 };
+  const platLower = normalizeKeyword(row.platform || "");
+  const termHit = (culturalOrigin.boostTerms || []).some((t) => nameLower.includes(t));
+  const platHit = (culturalOrigin.preferPlatforms || []).includes(platLower);
+  if (!termHit && !platHit) return { matched: false, bonus: 0 };
+  return {
+    matched: true,
+    bonus: (termHit ? 85 : 0) + (platHit ? 30 : 0),
+  };
+}
+
+// =====================================================
+// 5. DETECT GIFT GOALS (PHÂN TÍCH SÂU ĐỐI TƯỢNG + TUỔI + GIỚI TÍNH + DỊP + KINH PHÍ + SỞ THÍCH + VĂN HÓA)
 // =====================================================
 
 function detectGiftGoals({
@@ -3945,17 +4843,20 @@ function detectGiftGoals({
   interests = [],
   refineMode = "",
 }) {
-  const descNorm = normalizeKeyword(description);
-  const relNorm = normalizeKeyword(relationship);
-  const genNorm = normalizeKeyword(gender);
-  const ageNorm = normalizeKeyword(age);
-  const occNorm = normalizeKeyword(occasion);
-  const budNorm = normalizeKeyword(budget);
-  const intNorm = normalizeKeyword(getInterestText(interests));
+  // Hỗ trợ toàn diện cả tiếng Việt CÓ DẤU lẫn KHÔNG DẤU (tự động phục hồi dấu an toàn theo cụm ngữ cảnh)
+  const descNorm = restoreVietnameseDiacriticsForNLU(description);
+  const relNorm = restoreVietnameseDiacriticsForNLU(relationship);
+  const genNorm = restoreVietnameseDiacriticsForNLU(gender);
+  const ageNorm = restoreVietnameseDiacriticsForNLU(age);
+  const occNorm = restoreVietnameseDiacriticsForNLU(occasion);
+  const budNorm = restoreVietnameseDiacriticsForNLU(budget);
+  const intNorm = restoreVietnameseDiacriticsForNLU(getInterestText(interests));
 
   const fullText = [descNorm, relNorm, genNorm, ageNorm, occNorm, budNorm, intNorm]
     .filter(Boolean)
     .join(" ");
+
+  const culturalOrigin = extractCulturalOrigin(fullText);
 
   // 1. Nhận diện Dịp tặng quà (Occasion)
   let occasionCode = "";
@@ -4134,8 +5035,13 @@ function detectGiftGoals({
     occasionKeywords = ["halloween", "hóa trang", "bí ngô", "mặt nạ", "kẹo", "áo choàng"];
   }
 
-  // 2. Nhận diện Độ tuổi & Giới tính
-  const ageGender = detectAgeAndGender({ description, relationship, gender, age });
+  // 2. Nhận diện Độ tuổi & Giới tính (dùng bản đã phục hồi dấu tiếng Việt!)
+  const ageGender = detectAgeAndGender({
+    description: descNorm,
+    relationship: relNorm,
+    gender: genNorm,
+    age: ageNorm,
+  });
   const { ageYears, ageGroup, ageLabel } = ageGender;
   let effectiveGender = ageGender.effectiveGender || impliedGenderFromOccasion || "";
 
@@ -5244,6 +6150,18 @@ function detectGiftGoals({
     }
   }
 
+  // 8.5. KẾT HỢP NGỮ CẢNH VĂN HÓA / QUỐC TỊCH / VÙNG MIỀN (Người Tày, Người nước ngoài, Nhật, Hàn, Trung, Miền Bắc/Trung/Nam)
+  if (culturalOrigin) {
+    goalCategories = [...culturalOrigin.categories, ...goalCategories];
+    goalItems = [...culturalOrigin.items, ...goalItems];
+    if (culturalOrigin.searchQueries && culturalOrigin.searchQueries.length > 0 && userInterests.matchedKeys.length === 0) {
+      goalSearchQueries = [...culturalOrigin.searchQueries, ...goalSearchQueries];
+    }
+    if (culturalOrigin.forbiddenTerms && culturalOrigin.forbiddenTerms.length > 0) {
+      forbiddenTerms = [...forbiddenTerms, ...culturalOrigin.forbiddenTerms];
+    }
+  }
+
   // Ưu tiên món đồ người dùng nêu đích danh
   if (explicitItems.length > 0) {
     goalItems = [...explicitItems, ...goalItems];
@@ -5305,10 +6223,13 @@ function detectGiftGoals({
     matchedInterestKeys: userInterests.matchedKeys,
     requestedSpecies: userInterests.requestedSpecies || [],
     requestedInstruments: userInterests.requestedInstruments || [],
+    culturalOrigin,
     interestCategories: userInterests.interestCategories,
     interestUnblockWords: userInterests.interestUnblockWords,
     interestItems: userInterests.interestItems,
-    interestLabels: userInterests.interestLabels,
+    interestLabels: culturalOrigin
+      ? Array.from(new Set([...userInterests.interestLabels, culturalOrigin.label]))
+      : userInterests.interestLabels,
     refineMode: activeRefineMode,
   };
 }
@@ -5603,6 +6524,7 @@ function prepareGoalsForEvaluation(goals = null, cleanItems = [], searchQueries 
     requestedInstruments: Array.isArray(goals?.requestedInstruments) ? goals.requestedInstruments : [],
     isInstrumentQuery: matchedInterestKeys.includes("instruments"),
     alsoMusicQuery: matchedInterestKeys.includes("music"),
+    culturalOrigin: goals?.culturalOrigin || null,
     baseAllowLampOrGaming: Boolean(goals?.allowLampOrGaming),
     allowAdultModelsBase,
     hasExplicit,
@@ -5924,6 +6846,14 @@ function evaluateProductPrepared(row, p) {
     relevance -= 70;
   }
 
+  const culturalEval = p.culturalOrigin
+    ? evaluateCulturalMatch(row, nameLower, p.culturalOrigin)
+    : { matched: false, bonus: 0 };
+
+  if (culturalEval.matched) {
+    relevance += culturalEval.bonus;
+  }
+
   if (isInterestCategory) relevance += 55;
   if (p.hasUserInterest && p.normInterestItems.length > 0) {
     for (let i = 0; i < p.normInterestItems.length; i++) {
@@ -5985,9 +6915,11 @@ function evaluateProductPrepared(row, p) {
     ? `Món quà chủ đề "${speciesEval.matchedLabel}" thuộc nhóm "${effectiveCategory}", rất hợp để ${p.contextPhrase}.`
     : instrumentEval.matched
       ? `Nhạc cụ & phụ kiện chơi đàn nổi bật trong nhóm "${effectiveCategory}", rất hợp để ${p.contextPhrase}.`
-      : effectiveCategory && effectiveCategory !== "Product"
-        ? `Món quà thuộc nhóm "${effectiveCategory}" nổi bật, rất hợp để ${p.contextPhrase}.`
-        : `Lựa chọn quà tặng ý nghĩa, phù hợp để ${p.contextPhrase}.`;
+      : culturalEval.matched && p.culturalOrigin
+        ? `Món quà ${p.culturalOrigin.reasonNote} (${effectiveCategory}), rất hợp để ${p.contextPhrase}.`
+        : effectiveCategory && effectiveCategory !== "Product"
+          ? `Món quà thuộc nhóm "${effectiveCategory}" nổi bật, rất hợp để ${p.contextPhrase}.`
+          : `Lựa chọn quà tặng ý nghĩa, phù hợp để ${p.contextPhrase}.`;
 
   return {
     suitable: true,
@@ -6001,6 +6933,7 @@ function evaluateProductPrepared(row, p) {
     matchedExplicit,
     matchesSpecies: speciesEval.matched,
     matchesInstrument: instrumentEval.matched,
+    matchesCultural: culturalEval.matched,
   };
 }
 
@@ -6206,6 +7139,7 @@ async function queryFastDiverseProducts({
       titleSig: row._titleSig,
       matchesSpecies: Boolean(evalRes.matchesSpecies),
       matchesInstrument: Boolean(evalRes.matchesInstrument),
+      matchesCultural: Boolean(evalRes.matchesCultural),
     };
 
     if (excludeSet.size > 0 && excludeSet.has(row.id)) {
@@ -6288,6 +7222,31 @@ async function queryFastDiverseProducts({
         for (let i = 0; i < instPool.length; i++) {
           if (picked.length >= targetCount) break;
           const cand = instPool[i];
+          if (usedIds.has(cand.row.id) || (cand.titleSig && usedSigs.has(cand.titleSig))) continue;
+          if ((subCounts.get(cand.subType) || 0) >= maxSub) continue;
+          picked.push(materializeEntry(cand));
+          usedIds.add(cand.row.id);
+          if (cand.titleSig) usedSigs.add(cand.titleSig);
+          catCounts.set(cand.category, (catCounts.get(cand.category) || 0) + 1);
+          subCounts.set(cand.subType, (subCounts.get(cand.subType) || 0) + 1);
+        }
+      }
+      if (picked.length >= targetCount) return picked;
+    }
+
+    // Nếu người dùng nêu rõ nguồn gốc văn hóa / dân tộc / quốc tịch / nơi ở (vd: bạn người Tày, người Nhật/Hàn, người nước ngoài, miền Bắc/Nam...)
+    // và không có override loài thú/nhạc cụ riêng -> ưu tiên các món quà đậm nét văn hóa/vùng miền, đa dạng kiểu quà!
+    if (
+      prepared.culturalOrigin &&
+      (!prepared.requestedSpecies || prepared.requestedSpecies.length === 0) &&
+      !prepared.isInstrumentQuery
+    ) {
+      const culturalPool = poolList.filter((item) => item.matchesCultural);
+      for (const maxSub of [1, 2]) {
+        if (picked.length >= targetCount) break;
+        for (let i = 0; i < culturalPool.length; i++) {
+          if (picked.length >= targetCount) break;
+          const cand = culturalPool[i];
           if (usedIds.has(cand.row.id) || (cand.titleSig && usedSigs.has(cand.titleSig))) continue;
           if ((subCounts.get(cand.subType) || 0) >= maxSub) continue;
           picked.push(materializeEntry(cand));
@@ -6568,6 +7527,8 @@ function buildInstantAIOverview({ goals, age, budget, interests, items }) {
 
 module.exports = {
   normalizeKeyword,
+  stripDiacritics,
+  restoreVietnameseDiacriticsForNLU,
   normalizeUrl,
   normalizeImageUrl,
   createStableId,
