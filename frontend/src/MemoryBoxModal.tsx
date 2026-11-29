@@ -31,15 +31,15 @@ interface MemoryBoxModalProps {
   onOpenMyBoxes?: () => void;
 }
 
-const CREATED_BOX_CODES_KEY = "giftai_created_box_codes";
+const GUEST_BOX_CODES_KEY = "giftai_guest_box_codes";
 
-function rememberCreatedBoxCode(shareCode?: string) {
+function rememberGuestBoxCode(shareCode?: string) {
   if (!shareCode) return;
   try {
-    const raw = localStorage.getItem(CREATED_BOX_CODES_KEY);
+    const raw = localStorage.getItem(GUEST_BOX_CODES_KEY);
     const prev: string[] = raw ? JSON.parse(raw) : [];
-    const next = Array.from(new Set([shareCode, ...(Array.isArray(prev) ? prev : [])])).slice(0, 50);
-    localStorage.setItem(CREATED_BOX_CODES_KEY, JSON.stringify(next));
+    const next = Array.from(new Set([shareCode, ...(Array.isArray(prev) ? prev : [])])).slice(0, 30);
+    localStorage.setItem(GUEST_BOX_CODES_KEY, JSON.stringify(next));
   } catch {
     // ignore storage errors
   }
@@ -281,7 +281,10 @@ export function MemoryBoxModal({
 
       const data = await res.json();
       if (data.success && data.box) {
-        rememberCreatedBoxCode(data.box.share_code || data.shareCode);
+        // Chỉ lưu cục bộ nếu tạo khi chưa đăng nhập (chưa gắn user_id), tránh lẫn giữa các tài khoản
+        if (!data.linkedToAccount && !data.box.user_id) {
+          rememberGuestBoxCode(data.box.share_code || data.shareCode);
+        }
         setCreatedBox(data.box);
         if (onBoxCreated) onBoxCreated(data.box);
         showToast("🎉 Hộp quà kỷ niệm đã được tạo thành công! Hãy chia sẻ ngay.");

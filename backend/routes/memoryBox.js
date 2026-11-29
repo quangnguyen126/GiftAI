@@ -244,7 +244,7 @@ router.post("/lookup-batch", async (req, res) => {
 
     const placeholders = uniqueCodes.map(() => "?").join(",");
     const [rows] = await pool.query(
-      `SELECT * FROM memory_boxes WHERE share_code IN (${placeholders}) ORDER BY created_at DESC`,
+      `SELECT * FROM memory_boxes WHERE share_code IN (${placeholders}) AND user_id IS NULL ORDER BY created_at DESC`,
       uniqueCodes
     );
 

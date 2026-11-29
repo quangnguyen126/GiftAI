@@ -34,11 +34,13 @@ interface InboxReactionItem extends MemoryBoxReaction {
   recipientName: string;
 }
 
-const CREATED_BOX_CODES_KEY = "giftai_created_box_codes";
+const GUEST_BOX_CODES_KEY = "giftai_guest_box_codes";
 
-function getRememberedBoxCodes(): string[] {
+function getGuestBoxCodes(): string[] {
   try {
-    const raw = localStorage.getItem(CREATED_BOX_CODES_KEY);
+    // Dọn sạch key cũ để tránh lẫn hộp quà giữa các tài khoản khác nhau trên cùng trình duyệt
+    localStorage.removeItem("giftai_created_box_codes");
+    const raw = localStorage.getItem(GUEST_BOX_CODES_KEY);
     const parsed = raw ? JSON.parse(raw) : [];
     return Array.isArray(parsed)
       ? parsed.filter((x): x is string => typeof x === "string" && x.trim().length > 0)
@@ -48,11 +50,11 @@ function getRememberedBoxCodes(): string[] {
   }
 }
 
-function removeRememberedBoxCode(shareCode: string) {
+function removeGuestBoxCode(shareCode: string) {
   try {
-    const prev = getRememberedBoxCodes();
+    const prev = getGuestBoxCodes();
     const next = prev.filter((c) => c !== shareCode);
-    localStorage.setItem(CREATED_BOX_CODES_KEY, JSON.stringify(next));
+    localStorage.setItem(GUEST_BOX_CODES_KEY, JSON.stringify(next));
   } catch {
     // ignore storage errors
   }
@@ -80,22 +82,6 @@ function normalizeBoxes(list: MemoryBox[]): MemoryBox[] {
     hearts_count: Number(b.hearts_count || 0),
     reactions: Array.isArray(b.reactions) ? b.reactions : [],
   }));
-}
-
-function mergeUniqueBoxes(primary: MemoryBox[], secondary: MemoryBox[]): MemoryBox[] {
-  const byCode = new Map<string, MemoryBox>();
-  for (const b of primary) {
-    byCode.set(b.share_code, b);
-  }
-  for (const b of secondary) {
-    if (!byCode.has(b.share_code)) {
-      byCode.set(b.share_code, b);
-    }
-  }
-  return Array.from(byCode.values()).sort(
-    (a, b) =>
-      new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
-  );
 }
 
 export function MyMemoryBoxesModal({
@@ -135,77 +121,53 @@ export function MyMemoryBoxesModal({
     setErrorMsg("");
     setAuthBanner("");
 
-    const localCodes = getRememberedBoxCodes();
-    let cloudBoxes: MemoryBox[] = [];
-    let deviceBoxes: MemoryBox[] = [];
-    let hasValidCloudSession = false;
-
     try {
-      // 1) Nếu đang có token: tự động gắn hộp quà trên thiết bị vào tài khoản và tải từ cloud
+      // 1) Đã đăng nhập: CHỈ lấy hộp quà thuộc đúng tài khoản này (tách biệt hoàn toàn giữa các tài khoản)
       if (token) {
-        if (localCodes.length > 0) {
-          try {
-            await fetch(`${API_URL}/api/memory-box/user/claim`, {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${token}`,
-              },
-              body: JSON.stringify({ shareCodes: localCodes }),
-            });
-          } catch {
-            // ignore background auto-claim flicker
-          }
-        }
-
         const res = await fetch(`${API_URL}/api/memory-box/user/my-boxes`, {
           headers: { Authorization: `Bearer ${token}` },
         });
 
         if (res.status === 401) {
           setAuthBanner("expired");
+          setBoxes([]);
+          return;
+        }
+
+        const data = await res.json();
+        if (data.success && Array.isArray(data.boxes)) {
+          const cloudBoxes = normalizeBoxes(data.boxes);
+          setBoxes(cloudBoxes);
+          if (onReactionsSynced) {
+            onReactionsSynced(computeTotalActivity(cloudBoxes));
+          }
         } else {
-          const data = await res.json();
-          if (data.success && Array.isArray(data.boxes)) {
-            cloudBoxes = normalizeBoxes(data.boxes);
-            hasValidCloudSession = true;
-          }
+          setErrorMsg(data.message || "Không thể tải danh sách hộp quà kỷ niệm lúc này.");
         }
-      } else {
-        setAuthBanner("guest");
+        return;
       }
 
-      // 2) Luôn đồng bộ thêm các hộp quà vừa tạo trên trình duyệt/thiết bị này (không cần nhập mã thủ công)
-      const missingLocalCodes = localCodes.filter(
-        (code) => !cloudBoxes.some((b) => b.share_code === code)
-      );
-
-      if (missingLocalCodes.length > 0) {
-        try {
-          const batchRes = await fetch(`${API_URL}/api/memory-box/lookup-batch`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ shareCodes: missingLocalCodes }),
-          });
-          const batchData = await batchRes.json();
-          if (batchData.success && Array.isArray(batchData.boxes)) {
-            deviceBoxes = normalizeBoxes(batchData.boxes);
+      // 2) Chế độ khách (chưa đăng nhập): chỉ xem hộp quà khách (user_id IS NULL) tạo trên trình duyệt này
+      setAuthBanner("guest");
+      const guestCodes = getGuestBoxCodes();
+      if (guestCodes.length > 0) {
+        const batchRes = await fetch(`${API_URL}/api/memory-box/lookup-batch`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ shareCodes: guestCodes }),
+        });
+        const batchData = await batchRes.json();
+        if (batchData.success && Array.isArray(batchData.boxes)) {
+          const guestBoxes = normalizeBoxes(batchData.boxes);
+          setBoxes(guestBoxes);
+          if (onReactionsSynced) {
+            onReactionsSynced(computeTotalActivity(guestBoxes));
           }
-        } catch {
-          // ignore fallback error
+          return;
         }
       }
 
-      const merged = mergeUniqueBoxes(cloudBoxes, deviceBoxes);
-      setBoxes(merged);
-
-      if (onReactionsSynced) {
-        onReactionsSynced(computeTotalActivity(merged));
-      }
-
-      if (!hasValidCloudSession && merged.length === 0 && !token) {
-        setAuthBanner("guest");
-      }
+      setBoxes([]);
     } catch (err) {
       console.error(err);
       setErrorMsg("Không thể kết nối máy chủ. Vui lòng bấm Làm mới để thử lại.");
@@ -292,7 +254,7 @@ export function MyMemoryBoxesModal({
         deletedOnServer = Boolean(data.success);
       }
 
-      removeRememberedBoxCode(box.share_code);
+      removeGuestBoxCode(box.share_code);
       setBoxes((prev) => {
         const next = prev.filter((b) => b.id !== box.id);
         if (onReactionsSynced) onReactionsSynced(computeTotalActivity(next));

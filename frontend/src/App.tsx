@@ -185,29 +185,13 @@ function App() {
     };
   }, [token]);
 
-  // Đồng bộ hoạt động (thả tim + phản hồi người nhận) trên các Hộp Quà Kỷ Niệm của tài khoản & thiết bị
+  // Đồng bộ hoạt động (thả tim + phản hồi người nhận) tách biệt hoàn toàn theo từng tài khoản
   const fetchBoxReactionsSummary = useCallback(async () => {
     try {
-      const rawCodes = localStorage.getItem("giftai_created_box_codes");
-      const localCodes: string[] = rawCodes ? JSON.parse(rawCodes) : [];
+      // Dọn sạch key cũ nếu có để tránh lẫn giữa các tài khoản
+      localStorage.removeItem("giftai_created_box_codes");
 
       if (token && user) {
-        // Tự động gắn các hộp quà vừa tạo trên trình duyệt này vào tài khoản (không cần nhập mã thủ công)
-        if (Array.isArray(localCodes) && localCodes.length > 0) {
-          try {
-            await fetch(`${API_URL}/api/memory-box/user/claim`, {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${token}`,
-              },
-              body: JSON.stringify({ shareCodes: localCodes }),
-            });
-          } catch {
-            // ignore auto-claim network errors
-          }
-        }
-
         const savedSeen = Number(
           localStorage.getItem(`giftai_seen_box_reactions_${user.id}`) || "0"
         );
@@ -244,14 +228,16 @@ function App() {
         return;
       }
 
-      // Chế độ chưa đăng nhập: vẫn kiểm tra hoạt động của các hộp quà đã tạo trên thiết bị này
-      if (Array.isArray(localCodes) && localCodes.length > 0) {
+      // Chế độ chưa đăng nhập: chỉ kiểm tra các hộp quà khách (user_id IS NULL)
+      const rawGuestCodes = localStorage.getItem("giftai_guest_box_codes");
+      const guestCodes: string[] = rawGuestCodes ? JSON.parse(rawGuestCodes) : [];
+      if (Array.isArray(guestCodes) && guestCodes.length > 0) {
         const savedSeen = Number(localStorage.getItem("giftai_seen_box_reactions_guest") || "0");
         setSeenBoxReactions(Number.isFinite(savedSeen) ? savedSeen : 0);
         const batchRes = await fetch(`${API_URL}/api/memory-box/lookup-batch`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ shareCodes: localCodes }),
+          body: JSON.stringify({ shareCodes: guestCodes }),
         });
         const batchData = await batchRes.json();
         if (batchData.success && typeof batchData.totalActivity === "number") {
